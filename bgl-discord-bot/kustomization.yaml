@@ -1,0 +1,23 @@
+# kubectl apply --server-side -k apps/bgl-discord-bot/
+# (--server-side: the images ConfigMap is ~370 KB base64; client-side apply would also copy it into
+#  the last-applied-configuration annotation, which is capped at 256 KB.)
+# Here rather than in k8s/ because kustomize reads nothing above its own directory, and the images
+# live in config/images/. Three hand-made Secrets first (README.md): bgl-discord-bot-env,
+# bgl-config, ghcr-pull.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - k8s/namespace.yaml
+  - k8s/pvc.yaml
+  - k8s/deployment.yaml
+# Hash-named: adding or changing an image rolls the pod. A NEW image also needs an `items` entry
+# in deployment.yaml (projected volumes list their keys explicitly).
+configMapGenerator:
+  - name: bgl-images
+    namespace: bgl-discord-bot
+    files:
+      - config/images/lol.png
+      - config/images/minecraft.png
+      - config/images/overwatch.png
+      - config/images/roblox.png
+      - config/images/valorant.jpg

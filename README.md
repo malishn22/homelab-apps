@@ -43,9 +43,11 @@ checkout. They are unbuildable from this repository by design.
 
 ```text
 apps/
-├─ bgl-discord-bot/                     # Discord server bot (SQLite in data/, gitignored)
-│  ├─ docker-compose.yml
+├─ bgl-discord-bot/                     # Discord server bot — runs on Kubernetes
+│  ├─ kustomization.yaml + k8s/         # deployment, PVC; images ConfigMap from config/images/
+│  ├─ docker-compose.yml                # stopped rollback
 │  ├─ .env.example
+│  ├─ README.md
 │  └─ config/                           # config.example.json + images; real config.json gitignored
 │
 ├─ discord-bot/                         # Discord music bot — runs on Kubernetes (k8s/)
@@ -114,10 +116,10 @@ unused, and its directory removed from this repo; the data was kept as a restore
 Outbound-only Discord bots: nothing listens, so neither publishes a port. Both carry
 `dns: [8.8.8.8, 8.8.4.4]` because the ISP DNS-blocks `discord.com`. **Run exactly one instance of
 each** — Discord delivers every event to every session using the same token, so a second copy
-answers every command twice. **discord-bot runs on Kubernetes since 2026-12-04** — see
-`discord-bot/README.md`; it has no compose file any more. `bgl-discord-bot/data/` holds its live SQLite database and
-`config/config.json` the server's channel/role IDs; both are gitignored (this repo is public) —
-copy `config/config.example.json` and fill it in on deploy.
+answers every command twice. **Both bots run on Kubernetes since 2026-12-04**: see
+`discord-bot/README.md` and `bgl-discord-bot/README.md`. Its SQLite database now lives on a PVC; `bgl-discord-bot/data/` is the
+pre-migration copy, and `config/config.json` (channel IDs) became a hand-made Secret. Both stay
+gitignored, because this repo is public.
 
 ### ghms — API `:8000`, web `:3010`
 

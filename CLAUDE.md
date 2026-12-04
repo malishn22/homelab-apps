@@ -22,7 +22,7 @@ Do not "fix" it to match.
 - Commits: plain imperative, sentence case. No Conventional Commits prefixes.
   Match `git log` — e.g. "Nest Spotify scheduler and web under spotify-archiver/".
 - A stack is complete when it has `docker-compose.yml`, `.env`, `.env.example`, and an entry in
-  `README.md`. bgl-discord-bot still lacks its own `README.md`.
+  `README.md`. Every stack has its own `README.md`.
   calimali was retired and its directory removed on 2026-12-04 (data kept as a `pg_dumpall`, off-repo).
 - All stacks join the external bridge network `homelab`. Declare it `external: true` — never let
   Compose create its own, or Prometheus loses name resolution to the container. (GHMS-spawned game
@@ -50,7 +50,11 @@ Do not "fix" it to match.
 - **No Postgres on the host any more.** spotify-archiver's runs in Kubernetes (`postgres-0`, not
   exposed on the LAN); calimali's is retired. Reach it with `kubectl -n spotify-archiver exec postgres-0 -- psql ...`.
 - **Exactly one instance of each Discord bot.** Same token on two sessions = every command
-  answered twice. This matters again in Kubernetes: `replicas: 1` plus `strategy: Recreate`.
+  answered twice. Both bots run on Kubernetes (`replicas: 1` plus `strategy: Recreate`); never
+  `docker compose up` their old stacks alongside.
+- **Kustomizations that embed files live at the stack root** (`bgl-discord-bot/kustomization.yaml`),
+  because kustomize reads nothing above its own directory. Apply them with `--server-side`: big
+  ConfigMaps overflow client-side apply's 256 KB annotation.
 - **The Spotify token cache is one PVC (`token-cache`)** mounted by both the backend and the sync
   CronJob. A sync that fails with an auth error means re-login (see `spotify-archiver/README.md`).
 - **The spotify `backend` Service name is load-bearing**: the frontend image's nginx proxies to

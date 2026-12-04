@@ -1,0 +1,7 @@
+# bot.db: the bot's SQLite database (WAL mode). Its only state; local-path, Retain.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: bgl-data, namespace: bgl-discord-bot}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources: {requests: {storage: 1Gi}}   # ~13 MB with WAL on 2026-12-04

@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: bgl-discord-bot, namespace: bgl-discord-bot}
+spec:
+  # Exactly one: two sessions on one token answer every interaction twice. Recreate stops the old
+  # pod before starting the new one (also required by SQLite: one writer).
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: bgl-discord-bot}}
+  template:
+    metadata: {labels: {app: bgl-discord-bot}}
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: [{name: ghcr-pull}]
+      # The ISP DNS-blocks discord.com. single-request-reopen avoids glibc's 5 s parallel
+      # A/AAAA stall through the node's NAT (see discord-bot: it broke slash commands there).
+      dnsPolicy: "None"
+      dnsConfig:
+        nameservers: [8.8.8.8, 8.8.4.4]
+        options: [{name: single-request-reopen}]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # the image's node user
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: bot
+          # Pinned to the digest Compose ran. New build: replace the digest, apply.
+          image: ghcr.io/malishn22/bgl-discord-bot@sha256:bafb95ae9976e70647b2cac7c1a535d43de4ef344be6552bc89c2f5b150382f5
+          env:
+            - {name: CONFIG_PATH, value: /app/config/config.json}
+            # Event times are shown in local time.
+            - {name: TZ, value: Europe/Istanbul}
+          envFrom:
+            # DISCORD_TOKEN, CLIENT_ID, GUILD_ID - created by hand from .env (see README.md).
+            - secretRef: {name: bgl-discord-bot-env}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 20m, memory: 96Mi}   # ~27 MiB in Docker
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: data, mountPath: /app/data}
+            - {name: config, mountPath: /app/config, readOnly: true}
+          # No probes, no Service: nothing listens. The process exiting is the failure signal.
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: bgl-data}
+        # One directory from two sources, the layout config.json expects (images/<file>):
+        #   config.json  hand-made Secret (channel IDs: identifying, so never in this public repo)
+        #   images/*     ConfigMap generated from config/images/ (public game logos, in git)
+        - name: config
+          projected:
+            sources:
+              - secret:
+                  name: bgl-config
+                  items: [{key: config.json, path: config.json}]
+              - configMap:
+                  name: bgl-images
+                  items:
+                    - {key: lol.png, path: images/lol.png}
+                    - {key: minecraft.png, path: images/minecraft.png}
+                    - {key: overwatch.png, path: images/overwatch.png}
+                    - {key: roblox.png, path: images/roblox.png}
+                    - {key: valorant.jpg, path: images/valorant.jpg}

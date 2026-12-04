@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bgl-discord-bot
+  labels:
+    # Runs as the image's `node` user (uid 1000) with nothing extra: the strictest level fits.
+    pod-security.kubernetes.io/enforce: restricted
