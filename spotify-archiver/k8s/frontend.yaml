@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: spotify-archiver
+  annotations:
+    metallb.io/loadBalancerIPs: 192.168.1.242
+    metallb.io/allow-shared-ip: spotify-archiver
+spec:
+  type: LoadBalancer
+  # Cluster (the default), not Local: MetalLB lets Services share an IP under Local only when they
+  # select the same pods, and these two do not.
+  externalTrafficPolicy: Cluster
+  selector: {app: frontend}
+  ports:
+    - {name: http, port: 3001, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: spotify-archiver
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: frontend}
+  template:
+    metadata:
+      labels: {app: frontend}
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: [{name: ghcr-pull}]
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: frontend
+          # Static SPA + nginx, which proxies /api and /callback to `backend:8000`. nginx resolves
+          # that name once at startup, so the `backend` Service must exist first (it does: same
+          # kustomization; a Service name resolves even before it has endpoints).
+          image: ghcr.io/malishn22/spotify-archiver-frontend@sha256:38065811fe1cee568572b9f4e8b7ee62345c0ea47d063ba982a698ceb888382c
+          ports:
+            - {name: http, containerPort: 80}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              # Stock nginx: master as root binds :80 (NET_BIND_SERVICE), workers switch to the
+              # nginx user (SETUID/SETGID) and the entrypoint fixes cache-dir ownership (CHOWN).
+              drop: ["ALL"]
+              add: ["CHOWN", "NET_BIND_SERVICE", "SETGID", "SETUID"]
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}

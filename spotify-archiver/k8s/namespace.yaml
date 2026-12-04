@@ -1,0 +1,11 @@
+# Both former Compose stacks (scheduler + web) share one namespace: they share a database and the
+# Spotify token, and their Service names (postgres, backend) must resolve for each other.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: spotify-archiver
+  labels:
+    # baseline because of the frontend: stock nginx starts as root to bind port 80. Postgres,
+    # backend and the sync job all run as non-root users.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted

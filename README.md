@@ -61,7 +61,9 @@ apps/
 │  ├─ backend/{Dockerfile, data/}       # data/ is runtime state — gitignored
 │  └─ frontend/{Dockerfile, docker-entrypoint.sh}
 │
-└─ spotify-archiver/
+└─ spotify-archiver/                  # runs on Kubernetes (k8s/) — compose projects below are a stopped rollback
+   ├─ k8s/
+   ├─ README.md
    ├─ spotify-archiver-scheduler/       # Python exporter + PostgreSQL + ofelia cron
    │  ├─ docker-compose.yml
    │  └─ .env.example
@@ -139,20 +141,12 @@ from the `ghms-dev` repo, not from here.
 
 See `ghms/README.md` for instance management and the `instances.json` path trap.
 
-### spotify-archiver — web `:3001`/`:8001`, postgres `:5432`
+### spotify-archiver — runs on Kubernetes (`192.168.1.242:3001` / `:8001`)
 
-Two compose projects that share state:
-
-- **scheduler** — the Python exporter, its PostgreSQL 16 database, and an
-  [ofelia](https://github.com/mcuadros/ofelia) container that runs the export on a schedule.
-  ofelia reads its jobs from **container labels** rather than a config file, so the schedule
-  (`0 0 6 */2 * *` — 06:00 every second day; ofelia uses a 6-field cron with leading seconds) is
-  declared on the `spotify-export` service itself.
-- **web** — the UI and API over the archived data.
-
-The web project owns `.spotify_token_cache/`, and the scheduler mounts that same directory from
-`../spotify-archiver-web/`. One OAuth token refresh, shared by both — which also means the web
-stack must have authenticated at least once before a scheduled export can succeed.
+Moved to the cluster on 2026-12-04; see `spotify-archiver/README.md`. Postgres is a StatefulSet,
+the web backend and frontend are Deployments, and **Ofelia is gone**: the nightly sync is a
+CronJob (06:00 UTC daily). The token cache is one PVC that both the backend and the sync job
+mount. The two compose projects stay, stopped, as a rollback.
 
 ### game servers — managed by GHMS, not by Compose
 

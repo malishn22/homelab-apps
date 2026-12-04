@@ -1,0 +1,56 @@
+# Replaces Ofelia + the always-sleeping spotify-export container: a fresh pod each night that runs
+# the migrations, then the sync, and exits. No Docker socket needed any more.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: spotify-sync
+  namespace: spotify-archiver
+spec:
+  # 06:00 UTC daily. Kubernetes cron has five fields - no seconds, unlike Ofelia's "0 0 6 * * *".
+  schedule: "0 6 * * *"
+  timeZone: Etc/UTC
+  # Ofelia's no-overlap: skip a run while the previous one is still going.
+  concurrencyPolicy: Forbid
+  # If the node was down at 06:00, still run when it comes back, up to 6 hours late.
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # One retry. A failed Job fires KubeJobFailed (infra prometheus rules) to Discord.
+      backoffLimit: 1
+      # A sync takes 2-5 minutes; kill a hung one after 30.
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          imagePullSecrets: [{name: ghcr-pull}]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: sync
+              image: ghcr.io/malishn22/spotify-archiver@sha256:ebd695b627eae895f6ace6db87374a88aca2b7a1b3227966d117d6d84380aed9
+              # The image's entrypoint is `migrate; sleep infinity` (built for Ofelia). Override it.
+              command: ["bash", "-c", "python -m src.main migrate && exec python -m src.main run"]
+              envFrom:
+                - configMapRef: {name: spotify-config}
+                - secretRef: {name: spotify-sync-env}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: ["ALL"]}
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {memory: 1Gi}
+              volumeMounts:
+                - {name: token-cache, mountPath: /app/.spotify_cache_dir}
+                - {name: exports, mountPath: /app/exports}
+          volumes:
+            - name: token-cache
+              persistentVolumeClaim: {claimName: token-cache}
+            - name: exports
+              persistentVolumeClaim: {claimName: exports}

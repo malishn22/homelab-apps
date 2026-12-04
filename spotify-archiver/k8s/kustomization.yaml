@@ -1,0 +1,13 @@
+# kubectl apply -k apps/spotify-archiver/k8s/
+# Needs three hand-made Secrets first (spotify-postgres, spotify-backend-env, spotify-sync-env)
+# plus ghcr-pull - see ../README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - storage.yaml
+  - postgres.yaml
+  - backend.yaml
+  - frontend.yaml
+  - cronjob.yaml

@@ -22,7 +22,7 @@ Do not "fix" it to match.
 - Commits: plain imperative, sentence case. No Conventional Commits prefixes.
   Match `git log` — e.g. "Nest Spotify scheduler and web under spotify-archiver/".
 - A stack is complete when it has `docker-compose.yml`, `.env`, `.env.example`, and an entry in
-  `README.md`. The two `spotify-archiver/` stacks and bgl-discord-bot still lack their own `README.md`.
+  `README.md`. bgl-discord-bot still lacks its own `README.md`.
   calimali was retired and its directory removed on 2026-12-04 (data kept as a `pg_dumpall`, off-repo).
 - All stacks join the external bridge network `homelab`. Declare it `external: true` — never let
   Compose create its own, or Prometheus loses name resolution to the container. (GHMS-spawned game
@@ -33,9 +33,9 @@ Do not "fix" it to match.
 - **`HOMELAB_ROOT` must be an absolute host path.** It is passed through to the GHMS backend as
   `HOST_SERVERS_ROOT` and used to build bind-mount paths for containers the backend spawns. Those
   are resolved by the Docker daemon on the host, so a relative path silently points at nothing.
-- **`ghms` and `spotify-archiver-scheduler` mount `/var/run/docker.sock`.** That is full control of
-  the Docker daemon — effectively host root. It is intentional (GHMS spawns server containers;
-  ofelia execs the sync job) but never add it to another service casually.
+- **`ghms` mounts `/var/run/docker.sock`.** That is full control of the Docker daemon, effectively
+  host root. It is intentional (GHMS spawns server containers) but never add it to another service
+  casually. (spotify's Ofelia also had it, until the sync became a Kubernetes CronJob.)
 - **GHMS writes absolute host paths into `instances.json`.** Renaming any directory above
   `ghms/backend/data/servers/` silently breaks instances until that file is edited too. Worse, a
   container created *before* such a rename keeps the old path baked into its mount config, and
@@ -47,15 +47,14 @@ Do not "fix" it to match.
   `apps/satisfactory/docker-compose.yml` took ports 7777/8888 on 2026-07-22 and knocked the live
   server offline. Two systems allocate host ports here — Compose by hand, GHMS per instance — and
   neither knows about the other. Check `~/homelab/PORTS.md` first.
-- **One Postgres instance** now (spotify-archiver, loopback 5432); calimali's on 5433 is retired.
-  A new stack with a database picks its own host port — check `~/homelab/PORTS.md`.
+- **No Postgres on the host any more.** spotify-archiver's runs in Kubernetes (`postgres-0`, not
+  exposed on the LAN); calimali's is retired. Reach it with `kubectl -n spotify-archiver exec postgres-0 -- psql ...`.
 - **Exactly one instance of each Discord bot.** Same token on two sessions = every command
   answered twice. This matters again in Kubernetes: `replicas: 1` plus `strategy: Recreate`.
-- **The Spotify token cache is shared by bind mount**: the scheduler mounts
-  `../spotify-archiver-web/.spotify_token_cache`. Moving or renaming either directory breaks
-  scheduled exports with an auth error that looks unrelated.
-- **Prometheus scrapes the spotify backend as `backend:8000`** — a very generic container name on a
-  shared bridge. Do not name another service `backend`.
+- **The Spotify token cache is one PVC (`token-cache`)** mounted by both the backend and the sync
+  CronJob. A sync that fails with an auth error means re-login (see `spotify-archiver/README.md`).
+- **The spotify `backend` Service name is load-bearing**: the frontend image's nginx proxies to
+  `backend:8000`, and Prometheus scrapes its pinned ClusterIP `10.96.100.11`. Don't rename it.
 
 ## Never commit
 

@@ -1,0 +1,16 @@
+# Non-secret settings shared by the backend and the sync job. Secrets (Spotify client, DB password,
+# DATABASE_URL) are created by hand from the two .env files - see ../README.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spotify-config
+  namespace: spotify-archiver
+data:
+  POSTGRES_DB: spotify_export
+  POSTGRES_USER: spotify_app
+  # Spotify's OAuth redirect. Login is headless: the browser lands on this dead URL and you paste
+  # it back into the login command, so it never has to reach the server.
+  SPOTIFY_REDIRECT_URI: http://127.0.0.1:8889/callback
+  SPOTIFY_CACHE_PATH: /app/.spotify_cache_dir/token.json
+  EXPORT_DIR: /app/exports
+  LOG_LEVEL: INFO

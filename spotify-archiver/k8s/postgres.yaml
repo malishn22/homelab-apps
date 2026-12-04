@@ -1,0 +1,81 @@
+# Headless Service (clusterIP: None): DNS for `postgres` answers with the pod's own IP instead of a
+# virtual IP. The name matches Compose, so both DATABASE_URLs (@postgres:5432) work unchanged.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: spotify-archiver
+spec:
+  clusterIP: None
+  selector: {app: postgres}
+  ports:
+    - {name: postgres, port: 5432, targetPort: postgres}
+---
+# A StatefulSet, not a Deployment: a stable pod name (postgres-0) and a PVC created from
+# volumeClaimTemplates that belongs to that pod and survives deleting the StatefulSet.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: spotify-archiver
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # Run as the image's own postgres user (uid/gid 70 on Alpine) from the start, instead of
+        # starting as root and dropping privileges. fsGroup makes the volume writable for gid 70.
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          # Same digest Compose ran: postgres:16-alpine, pinned 2026-09-10.
+          image: postgres@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+          env:
+            - name: POSTGRES_DB
+              valueFrom: {configMapKeyRef: {name: spotify-config, key: POSTGRES_DB}}
+            - name: POSTGRES_USER
+              valueFrom: {configMapKeyRef: {name: spotify-config, key: POSTGRES_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: spotify-postgres, key: POSTGRES_PASSWORD}}
+            # A subdirectory: the volume's root holds lost+found on some filesystems, and initdb
+            # refuses a non-empty directory.
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports:
+            - {name: postgres, containerPort: 5432}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          # Ready only when Postgres accepts connections: the backend's initContainer waits on this.
+          readinessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]}
+            periodSeconds: 5
+          livenessProbe:
+            exec: {command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]}
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}   # ~95 MiB in Docker, idle
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            # Docker and Kubernetes both default /dev/shm to 64 MB; Postgres uses it for parallel
+            # queries and fails with "could not resize shared memory segment" when it runs out.
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 256Mi}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: {requests: {storage: 5Gi}}   # 149 MB on 2026-12-04
