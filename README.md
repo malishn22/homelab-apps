@@ -50,7 +50,6 @@ apps/
 │
 ├─ discord-bot/                         # Discord music bot — runs on Kubernetes (k8s/)
 │  ├─ k8s/                              # namespace, configmap, deployment, kustomization
-│  ├─ docker-compose.yml                # rollback only — stopped
 │  ├─ .env.example
 │  └─ README.md
 │
@@ -114,7 +113,7 @@ Outbound-only Discord bots: nothing listens, so neither publishes a port. Both c
 `dns: [8.8.8.8, 8.8.4.4]` because the ISP DNS-blocks `discord.com`. **Run exactly one instance of
 each** — Discord delivers every event to every session using the same token, so a second copy
 answers every command twice. **discord-bot runs on Kubernetes since 2026-12-04** — see
-`discord-bot/README.md`; its compose file is a stopped rollback. `bgl-discord-bot/data/` holds its live SQLite database and
+`discord-bot/README.md`; it has no compose file any more. `bgl-discord-bot/data/` holds its live SQLite database and
 `config/config.json` the server's channel/role IDs; both are gitignored (this repo is public) —
 copy `config/config.example.json` and fill it in on deploy.
 

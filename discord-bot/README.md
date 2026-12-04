@@ -5,9 +5,10 @@ Discord music bot (`/play` from YouTube, Spotify links resolved to YouTube). The
 **private** on GHCR. Nothing listens: the bot only makes outbound connections to Discord, YouTube
 and Spotify.
 
-**Runs on Kubernetes since 2026-12-04** (`k8s/`). The Compose stack is kept, stopped, as a
-rollback for a few days and is then removed. **Never run both:** Discord delivers every event to
-every session logged in with the same token, so two copies answer every command twice.
+**Runs on Kubernetes since 2026-12-04** (`k8s/`); the Compose stack was removed the same day.
+`.env` stays on the box (gitignored) as the source the Secret is created from. **Never run two
+copies:** Discord delivers every event to every session logged in with the same token, so two
+copies answer every command twice.
 
 ## Kubernetes (`k8s/`)
 
@@ -77,11 +78,7 @@ token expired or was revoked. Create a new one and recreate the Secret.
   sign-in or 403 errors, add the cookies file as a Secret mounted as a file, and set the path in
   the ConfigMap.
 
-## Compose (rollback only)
+## Variables
 
-```bash
-kubectl -n discord-bot scale deploy/discord-bot --replicas=0   # first, or two bots answer
-docker compose up -d
-```
-
-`.env.example` documents every variable. `BOT_TAG` is used only by Compose.
+`.env.example` documents every variable. Secret keys go in the Secret `discord-bot-env`; the rest
+go in `k8s/configmap.yaml`.
