@@ -17,7 +17,6 @@ Infrastructure — reverse proxy, monitoring, media, bookmarks — lives in the 
 
 | Stack | Image | Source repository |
 |---|---|---|
-| calimali *(retired 2026-12-04 — not deployed)* | `ghcr.io/malishn22/calimali-backend` | `malishn22/calimali-backend` |
 | ghms | `ghcr.io/malishn22/minecraft-backend`, `minecraft-frontend` | `malishn22/ghms-dev` |
 | discord-bot | `ghcr.io/malishn22/discord-bot` | `malishn22/discord-bot` |
 | bgl-discord-bot | `ghcr.io/malishn22/bgl-discord-bot` | `malishn22/bgl-discord-bot` |
@@ -48,10 +47,6 @@ apps/
 │  ├─ docker-compose.yml
 │  ├─ .env.example
 │  └─ config/                           # config.example.json + images; real config.json gitignored
-│
-├─ calimali/                            # retired 2026-12-04 — kept until deleted, not running
-│  ├─ docker-compose.yml
-│  └─ .env.example
 │
 ├─ discord-bot/                         # Discord music bot (yt-dlp + ffmpeg in the image)
 │  ├─ docker-compose.yml
@@ -107,9 +102,9 @@ so a path relative to the container's working directory would point at nothing.
 
 ### calimali — retired
 
-ASP.NET Core API against PostgreSQL 16. Retired 2026-12-04 (unused): the stack is stopped, a final
-`pg_dumpall` was kept, and this directory stays until it is deliberately deleted. It was published
-on `:8080`, its DB on `:5433`.
+ASP.NET Core API against PostgreSQL 16 (`malishn22/calimali-backend`). Retired 2026-12-04 as
+unused, and its directory removed from this repo; the data was kept as a restore-tested
+`pg_dumpall` outside the repo. Its compose file remains in git history if it is ever needed again.
 
 ### discord-bot, bgl-discord-bot — no ports
 

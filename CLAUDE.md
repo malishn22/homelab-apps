@@ -23,7 +23,7 @@ Do not "fix" it to match.
   Match `git log` — e.g. "Nest Spotify scheduler and web under spotify-archiver/".
 - A stack is complete when it has `docker-compose.yml`, `.env`, `.env.example`, and an entry in
   `README.md`. The two `spotify-archiver/` stacks and both bots still lack their own `README.md`.
-  `calimali/` is retired (2026-12-04) — not deployed, kept until deleted.
+  calimali was retired and its directory removed on 2026-12-04 (data kept as a `pg_dumpall`, off-repo).
 - All stacks join the external bridge network `homelab`. Declare it `external: true` — never let
   Compose create its own, or Prometheus loses name resolution to the container. (GHMS-spawned game
   servers are the exception: they go on `minecraft_instances`, deliberately isolated.)
