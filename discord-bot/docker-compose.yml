@@ -1,0 +1,47 @@
+# Discord music bot on the shared external `homelab` bridge network. Audio is fetched in-process
+# by yt-dlp and encoded by ffmpeg (both baked into the image), so there is nothing else to run.
+
+services:
+  bot:
+    # Built and pushed by .github/workflows/ci.yml. To pin or roll back, set BOT_TAG in .env to a
+    # sha-<short> tag (default: latest). To build locally instead, add `build: .` here and run
+    # `docker compose up -d --build`.
+    image: ghcr.io/malishn22/discord-bot:${BOT_TAG:-latest}
+    container_name: discord-bot
+    restart: unless-stopped
+    # The ISP DNS-blocks discord.com, so bypass the host resolver.
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    env_file: .env
+    # Optional: YouTube cookies for yt-dlp (see README). Bind-mount from /home, never a named
+    # volume, so nothing lands on the small /var. Then set YTDLP_COOKIES_FILE=/cookies.txt in .env.
+    # volumes:
+    #   - /home/mali/homelab/apps/discord-bot/cookies.txt:/cookies.txt:ro
+    networks:
+      - homelab
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  # --- Second instance (later, no code changes) ---------------------------------
+  # Copy the `bot` service, point it at its own env file with a different token,
+  # INSTANCE_NAME and INSTANCE_ROLE=worker, and give it a distinct container_name:
+  #
+  # bot-worker:
+  #   image: ghcr.io/malishn22/discord-bot:${BOT_TAG:-latest}
+  #   container_name: discord-bot-worker
+  #   restart: unless-stopped
+  #   dns:
+  #     - 8.8.8.8
+  #     - 8.8.4.4
+  #   env_file: .env.worker
+  #   networks:
+  #     - homelab
+
+networks:
+  homelab:
+    external: true
+    name: homelab

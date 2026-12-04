@@ -29,3 +29,8 @@ satisfactory/satisfactory-server
 
 # Graphify generated output
 graphify-out/
+
+# Discord bots: live SQLite databases (member/invite data) — never commit
+discord-bot/data/
+bgl-discord-bot/data/
+bgl-discord-bot/config/config.json

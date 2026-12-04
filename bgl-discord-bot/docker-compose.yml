@@ -1,0 +1,34 @@
+# BGL Discord bot (/lfg) on the shared external `homelab` bridge network.
+# State is a SQLite file in ./data, bind-mounted from /home so nothing lands on the small /var.
+
+services:
+  bot:
+    # Built and pushed by .github/workflows/ci.yml. To pin or roll back, set BOT_TAG in .env to a
+    # sha-<short> tag (default: latest). To build locally instead, add `build: .` here and run
+    # `docker compose up -d --build`.
+    image: ghcr.io/malishn22/bgl-discord-bot:${BOT_TAG:-latest}
+    container_name: bgl-discord-bot
+    restart: unless-stopped
+    # The ISP DNS-blocks discord.com, so bypass the host resolver.
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    env_file: .env
+    environment:
+      CONFIG_PATH: /app/config/config.json
+      TZ: Europe/Istanbul
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+    networks:
+      - homelab
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+networks:
+  homelab:
+    external: true
+    name: homelab

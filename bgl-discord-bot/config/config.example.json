@@ -1,0 +1,130 @@
+{
+  "lfgChannelId": "",
+  "cooldownMinutes": 5,
+  "eventRequestsChannelId": "",
+  "eventReviewChannelId": "",
+  "eventAnnouncementsChannelId": "",
+  "inviteLogChannelId": "",
+  "eventCooldownMinutes": 60,
+  "games": [
+    {
+      "key": "lol",
+      "name": "League of Legends",
+      "roleId": "",
+      "imageFile": "images/lol.png",
+      "color": "#c8a24a",
+      "modes": [
+        {
+          "key": "any",
+          "name": "Any"
+        },
+        {
+          "key": "aram-mayhem",
+          "name": "ARAM Mayhem"
+        },
+        {
+          "key": "normal",
+          "name": "Normal / Ranked"
+        },
+        {
+          "key": "aram",
+          "name": "ARAM"
+        },
+        {
+          "key": "customs",
+          "name": "Customs"
+        }
+      ]
+    },
+    {
+      "key": "overwatch",
+      "name": "Overwatch",
+      "roleId": "",
+      "imageFile": "images/overwatch.png",
+      "color": "#f99e1a",
+      "modes": [
+        {
+          "key": "any",
+          "name": "Any"
+        },
+        {
+          "key": "quick-play",
+          "name": "Quick Play"
+        },
+        {
+          "key": "competitive",
+          "name": "Competitive"
+        },
+        {
+          "key": "stadium",
+          "name": "Stadium"
+        },
+        {
+          "key": "arcade",
+          "name": "Arcade"
+        },
+        {
+          "key": "custom",
+          "name": "Custom Game"
+        }
+      ]
+    },
+    {
+      "key": "valorant",
+      "name": "Valorant",
+      "roleId": "",
+      "imageFile": "images/valorant.jpg",
+      "color": "#ff4655",
+      "modes": [
+        {
+          "key": "any",
+          "name": "Any"
+        },
+        {
+          "key": "unrated",
+          "name": "Unrated"
+        },
+        {
+          "key": "competitive",
+          "name": "Competitive"
+        },
+        {
+          "key": "swiftplay",
+          "name": "Swiftplay"
+        },
+        {
+          "key": "spike-rush",
+          "name": "Spike Rush"
+        },
+        {
+          "key": "deathmatch",
+          "name": "Deathmatch"
+        },
+        {
+          "key": "custom",
+          "name": "Custom Game"
+        }
+      ]
+    },
+    {
+      "key": "roblox",
+      "name": "Roblox",
+      "roleId": "",
+      "imageFile": "images/roblox.png",
+      "color": "#e2231a"
+    },
+    {
+      "key": "minecraft",
+      "name": "Minecraft",
+      "roleId": "",
+      "imageFile": "images/minecraft.png",
+      "color": "#7cbd3f"
+    },
+    {
+      "key": "other",
+      "name": "Other",
+      "roleId": "",
+      "askName": true
+    }
+  ]
+}
