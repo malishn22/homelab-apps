@@ -9,13 +9,11 @@ deploy manifests and runtime state only — **never build from here.**
 | | |
 |---|---|
 | API | `:8000` (`ghms-backend`) |
-| Web | `:3010` (`ghms-frontend`) |
-| Vhost | `minecraft.home` → nginx → `ghms-frontend` |
+| Web | `:3010` (`ghms-frontend`) — no reverse proxy in front at the moment |
 | Images | `ghcr.io/malishn22/minecraft-backend`, `minecraft-frontend` |
 
 > The directory was called `minecraft/` until July 2026, when GHMS grew past Minecraft. The
-> `minecraft.home` vhost and the `minecraft-*` image names still carry the old scope. Renaming the
-> vhost means editing `/etc/hosts` on every client machine, so it waits for real LAN DNS.
+> `minecraft-*` image names still carry the old scope.
 
 ## Run
 

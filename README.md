@@ -17,8 +17,10 @@ Infrastructure — reverse proxy, monitoring, media, bookmarks — lives in the 
 
 | Stack | Image | Source repository |
 |---|---|---|
-| calimali | `ghcr.io/malishn22/calimali-backend` | `malishn22/calimali-backend` |
+| calimali *(retired 2026-12-04 — not deployed)* | `ghcr.io/malishn22/calimali-backend` | `malishn22/calimali-backend` |
 | ghms | `ghcr.io/malishn22/minecraft-backend`, `minecraft-frontend` | `malishn22/ghms-dev` |
+| discord-bot | `ghcr.io/malishn22/discord-bot` | `malishn22/discord-bot` |
+| bgl-discord-bot | `ghcr.io/malishn22/bgl-discord-bot` | `malishn22/bgl-discord-bot` |
 | spotify-archiver (scheduler) | `ghcr.io/malishn22/spotify-archiver` | `malishn22/spotify-archiver` |
 | spotify-archiver (web) | `ghcr.io/malishn22/spotify-archiver-backend`, `-frontend` | `malishn22/spotify-archiver-web` |
 
@@ -42,7 +44,16 @@ checkout. They are unbuildable from this repository by design.
 
 ```text
 apps/
-├─ calimali/                            # ASP.NET Core API + PostgreSQL 16
+├─ bgl-discord-bot/                     # Discord server bot (SQLite in data/, gitignored)
+│  ├─ docker-compose.yml
+│  ├─ .env.example
+│  └─ config/                           # config.example.json + images; real config.json gitignored
+│
+├─ calimali/                            # retired 2026-12-04 — kept until deleted, not running
+│  ├─ docker-compose.yml
+│  └─ .env.example
+│
+├─ discord-bot/                         # Discord music bot (yt-dlp + ffmpeg in the image)
 │  ├─ docker-compose.yml
 │  └─ .env.example
 │
@@ -68,8 +79,9 @@ apps/
 ## 🚀 Running a stack
 
 Every stack joins the **external** Docker bridge network `homelab`, which is created once by hand
-and shared with the infra stacks. That shared bridge is what lets nginx reach each container by
-name — `proxy_pass http://ghms-backend:8000` with no IP anywhere.
+and shared with the infra stacks. That shared bridge is what lets Prometheus reach each container
+by name — it scrapes `ghms-backend:8000` with no IP anywhere. (There is no reverse proxy at the
+moment; services are reached on their host ports.)
 
 ```bash
 docker network create homelab      # once per host, if it doesn't exist
@@ -93,22 +105,30 @@ so a path relative to the container's working directory would point at nothing.
 
 ## 📦 Stack notes
 
-### calimali — `:8080`, db on `:5433`
+### calimali — retired
 
-ASP.NET Core API against PostgreSQL 16. The DB port is published on 5433 to avoid colliding with
-the spotify-archiver Postgres already on 5432. Data lives in the named volume `calimali_db`, which
-means it lives under `/var/lib/docker/volumes` — see the note on `/var` below.
+ASP.NET Core API against PostgreSQL 16. Retired 2026-12-04 (unused): the stack is stopped, a final
+`pg_dumpall` was kept, and this directory stays until it is deliberately deleted. It was published
+on `:8080`, its DB on `:5433`.
 
-### ghms — API `:8000`, web `:3010`, vhost `minecraft.home`
+### discord-bot, bgl-discord-bot — no ports
+
+Outbound-only Discord bots: nothing listens, so neither publishes a port. Both carry
+`dns: [8.8.8.8, 8.8.4.4]` because the ISP DNS-blocks `discord.com`. **Run exactly one instance of
+each** — Discord delivers every event to every session using the same token, so a second copy
+answers every command twice. `bgl-discord-bot/data/` holds its live SQLite database and
+`config/config.json` the server's channel/role IDs; both are gitignored (this repo is public) —
+copy `config/config.example.json` and fill it in on deploy.
+
+### ghms — API `:8000`, web `:3010`
 
 GHMS manages **all** game servers on this host — Minecraft, Hytale and Satisfactory. The directory
-was called `minecraft/` until July 2026, when it stopped being accurate. The `minecraft.home` vhost
-is the last name still carrying the old scope; renaming it means editing `/etc/hosts` on every
-client, so it waits for real LAN DNS.
+was called `minecraft/` until July 2026, when it stopped being accurate; the `minecraft-*` image
+names still carry the old scope.
 
 Two networks on purpose:
 
-- `homelab` — how nginx and the frontend reach the backend.
+- `homelab` — how Prometheus and the frontend reach the backend.
 - `minecraft_instances` — the network the backend *creates game server containers on*, keeping
   per-instance servers isolated from the rest of the homelab.
 

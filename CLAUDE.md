@@ -6,8 +6,8 @@ short list of things that are easy to get wrong here.
 ## The one rule
 
 **There is no application source in this repo.** Every image is `ghcr.io/malishn22/*`, built by CI
-in its own upstream repo (`calimali-backend`, `ghms-dev`, `spotify-archiver`,
-`spotify-archiver-web`). Deploying is `docker compose pull && up -d` — never a build.
+in its own upstream repo (`ghms-dev`, `discord-bot`, `bgl-discord-bot`, `spotify-archiver`,
+`spotify-archiver-web`; `calimali-backend` is retired). Deploying is `docker compose pull && up -d` — never a build.
 
 The `ghms/` Dockerfiles look buildable but are not: they use `context: ../..` and
 `COPY apps/minecraft/...`, paths that only resolve inside the upstream checkout. If a change is
@@ -22,9 +22,10 @@ Do not "fix" it to match.
 - Commits: plain imperative, sentence case. No Conventional Commits prefixes.
   Match `git log` — e.g. "Nest Spotify scheduler and web under spotify-archiver/".
 - A stack is complete when it has `docker-compose.yml`, `.env`, `.env.example`, and an entry in
-  `README.md`. `calimali/` and the two `spotify-archiver/` stacks still lack their own `README.md`.
+  `README.md`. The two `spotify-archiver/` stacks and both bots still lack their own `README.md`.
+  `calimali/` is retired (2026-12-04) — not deployed, kept until deleted.
 - All stacks join the external bridge network `homelab`. Declare it `external: true` — never let
-  Compose create its own, or nginx loses name resolution to the container. (GHMS-spawned game
+  Compose create its own, or Prometheus loses name resolution to the container. (GHMS-spawned game
   servers are the exception: they go on `minecraft_instances`, deliberately isolated.)
 
 ## Traps
@@ -46,8 +47,10 @@ Do not "fix" it to match.
   `apps/satisfactory/docker-compose.yml` took ports 7777/8888 on 2026-07-22 and knocked the live
   server offline. Two systems allocate host ports here — Compose by hand, GHMS per instance — and
   neither knows about the other. Check `~/homelab/PORTS.md` first.
-- **Two Postgres instances.** spotify-archiver on 5432, calimali on 5433. Adding a third stack with
-  a database means picking a new host port.
+- **One Postgres instance** now (spotify-archiver, loopback 5432); calimali's on 5433 is retired.
+  A new stack with a database picks its own host port — check `~/homelab/PORTS.md`.
+- **Exactly one instance of each Discord bot.** Same token on two sessions = every command
+  answered twice. This matters again in Kubernetes: `replicas: 1` plus `strategy: Recreate`.
 - **The Spotify token cache is shared by bind mount**: the scheduler mounts
   `../spotify-archiver-web/.spotify_token_cache`. Moving or renaming either directory breaks
   scheduled exports with an auth error that looks unrelated.
@@ -57,4 +60,6 @@ Do not "fix" it to match.
 ## Never commit
 
 Any `.env`, `ghms/backend/data/`, `satisfactory/satisfactory-server/`,
-`spotify-archiver/*/exports/`, `spotify-archiver/*/data/`, `.spotify_token_cache/`.
+`spotify-archiver/*/exports/`, `spotify-archiver/*/data/`, `.spotify_token_cache/`,
+`*-discord-bot/data/`, `bgl-discord-bot/config/config.json`. **This repo is public** — Discord
+IDs, hostnames and anything identifying count as leaks, not only credentials.
