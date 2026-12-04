@@ -1,0 +1,16 @@
+# Non-secret settings: the half of the old .env that is safe in a public repo.
+# The secret half (token, app id, Spotify credentials) is the Secret `discord-bot-env`, created on
+# the box from .env - see ../README.md. Never commit it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: discord-bot-config
+  namespace: discord-bot
+data:
+  # Unique per instance; shows up in every log line.
+  INSTANCE_NAME: waveform-1
+  # primary = registers slash commands + serves playback. Exactly one primary per Discord app.
+  INSTANCE_ROLE: primary
+  # Reject /play URLs pointing at localhost or the LAN.
+  ALLOW_PRIVATE_URLS: "false"
+  LOG_LEVEL: info

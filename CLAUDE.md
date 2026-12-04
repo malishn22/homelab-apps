@@ -22,7 +22,7 @@ Do not "fix" it to match.
 - Commits: plain imperative, sentence case. No Conventional Commits prefixes.
   Match `git log` — e.g. "Nest Spotify scheduler and web under spotify-archiver/".
 - A stack is complete when it has `docker-compose.yml`, `.env`, `.env.example`, and an entry in
-  `README.md`. The two `spotify-archiver/` stacks and both bots still lack their own `README.md`.
+  `README.md`. The two `spotify-archiver/` stacks and bgl-discord-bot still lack their own `README.md`.
   calimali was retired and its directory removed on 2026-12-04 (data kept as a `pg_dumpall`, off-repo).
 - All stacks join the external bridge network `homelab`. Declare it `external: true` — never let
   Compose create its own, or Prometheus loses name resolution to the container. (GHMS-spawned game

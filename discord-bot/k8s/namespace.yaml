@@ -1,0 +1,10 @@
+# Each app gets its own namespace: its own Secrets, its own quota, and one `kubectl delete namespace`
+# removes everything it owns (PVC data survives - the StorageClass is Retain).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: discord-bot
+  labels:
+    # The bot runs as non-root with no extra privileges, so it can live under the strictest
+    # Pod Security Standard. The API server rejects any pod here that asks for more.
+    pod-security.kubernetes.io/enforce: restricted

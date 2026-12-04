@@ -1,0 +1,8 @@
+# Apply everything in this directory with:  kubectl apply -k apps/discord-bot/k8s/
+# The two Secrets it needs (ghcr-pull, discord-bot-env) are created by hand on the box - see ../README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - deployment.yaml

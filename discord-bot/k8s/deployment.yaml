@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discord-bot
+  namespace: discord-bot
+spec:
+  # Exactly one. Discord delivers every event to every session logged in with the same token,
+  # so two pods = every command answered twice.
+  replicas: 1
+  strategy:
+    # The default RollingUpdate starts the new pod BEFORE stopping the old one - two bots for a
+    # few seconds on every update. Recreate stops the old pod first.
+    type: Recreate
+  selector:
+    matchLabels:
+      app: discord-bot
+  template:
+    metadata:
+      labels:
+        app: discord-bot
+    spec:
+      # The bot never talks to the Kubernetes API, so don't hand it a credential for it.
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        # Read-only GHCR token (read:packages), created on the box - see ../README.md.
+        - name: ghcr-pull
+      # The ISP DNS-blocks discord.com. dnsPolicy None ignores the cluster DNS and the host's
+      # resolver entirely; the pod only needs public names, never Service names.
+      dnsPolicy: "None"
+      dnsConfig:
+        nameservers:
+          - 8.8.8.8
+          - 8.8.4.4
+        options:
+          # glibc sends A and AAAA in parallel from one socket. Through the node's NAT one reply
+          # is lost (conntrack race), and every lookup stalls 5 s - longer than Discord's 3 s
+          # deadline to acknowledge a slash command ("Unknown interaction", 10062).
+          # The host's /etc/resolv.conf has the same fix; the pod's file is built from this block.
+          - name: single-request-reopen
+      securityContext:
+        runAsNonRoot: true
+        # The image's own `node` user.
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bot
+          # Pinned to a digest: this exact image, whatever :latest points at later.
+          # To deploy a new build, replace the digest (from `docker buildx imagetools inspect` or
+          # the GHCR package page) and `kubectl apply -k`.
+          image: ghcr.io/malishn22/discord-bot@sha256:bcc3ce38cb54f89b5ea2748fced15b1f3d42525cab755047518af90d73d46273
+          envFrom:
+            - configMapRef:
+                name: discord-bot-config
+            - secretRef:
+                name: discord-bot-env
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            # ~50 MiB idle. Playback runs yt-dlp + ffmpeg inside the container, which spikes;
+            # the limit leaves room for that and OOM-kills (and alerts) on a real leak.
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          # No probes: the bot serves no port, so there is nothing to check from outside. If the
+          # process dies, the container exits and kubelet restarts it - the same as Compose's
+          # `restart: unless-stopped`.
