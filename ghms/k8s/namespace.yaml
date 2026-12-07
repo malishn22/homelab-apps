@@ -1,0 +1,23 @@
+# Two namespaces, split by trust:
+#   ghms          the backend and frontend (images we build)
+#   ghms-servers  the game servers GHMS creates at runtime (third-party images)
+# The backend's Role is scoped to ghms-servers only, so the thing GHMS can create pods in is not
+# the place GHMS itself runs.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ghms
+  labels:
+    # The backend mounts its data directory with hostPath, which the baseline/restricted Pod
+    # Security Standards forbid. Its hostPath is fixed in our own manifest, so that's acceptable.
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ghms-servers
+  labels:
+    # Game servers need hostPath (worlds) and hostPort (players), which the Pod Security Standards
+    # can't allow selectively. The real guard here is the ValidatingAdmissionPolicy in
+    # admission-policy.yaml: only world directories, only game ports, nothing privileged.
+    pod-security.kubernetes.io/enforce: privileged

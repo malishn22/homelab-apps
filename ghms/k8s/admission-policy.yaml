@@ -1,0 +1,77 @@
+# The bouncer at the door of ghms-servers. RBAC decides WHO may create pods there (the GHMS
+# backend); this decides WHAT those pods may look like. Without it, "may create pods with
+# hostPath" means "may mount / and own the host", the same power the Docker socket gave.
+#
+# A ValidatingAdmissionPolicy is a rule written in CEL (a small expression language) that the API
+# server itself checks on every create/update, before anything is stored. No webhook to run.
+# Rules, for every pod in ghms-servers:
+#   - volumes: only hostPath (type Directory, under the GHMS world directory) or emptyDir
+#   - hostPorts: only from the game port ranges below
+#   - no hostNetwork / hostPID / hostIPC, no privileged containers, no added capabilities
+# Side effect, on purpose: a pod must set `automountServiceAccountToken: false` (GHMS's pods do),
+# otherwise Kubernetes injects a projected token volume, which the volume rule refuses. So a game
+# server can never carry an API credential.
+#
+# Tested 2026-12-07 as the backend's ServiceAccount (`kubectl --as=... create --dry-run=server`):
+# world dir + 25565 allowed; /etc, DirectoryOrCreate, hostPort 6443/8000, hostNetwork and
+# privileged all denied.
+#
+# Need a new game or port? Extend the range list here, and keep ~/homelab/PORTS.md in sync.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: ghms-game-pods}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: worldRoot
+      expression: "'/home/mali/homelab/apps/ghms/backend/data/servers/'"
+    # Inclusive [from, to] pairs. Valheim 2456-2458, Hytale 5520-5529, Satisfactory 7777-7787 game
+    # and 8888-8898 API, Minecraft 25565-25599.
+    - name: portRanges
+      expression: "[[2456, 2458], [5520, 5529], [7777, 7787], [8888, 8898], [25565, 25599]]"
+    - name: containers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+  validations:
+    - expression: >-
+        !has(object.spec.volumes) || object.spec.volumes.all(v,
+          has(v.emptyDir) ||
+          (has(v.hostPath) && v.hostPath.path.startsWith(variables.worldRoot)
+           && !v.hostPath.path.contains('..')
+           && has(v.hostPath.type) && v.hostPath.type == 'Directory'))
+      message: "volumes must be emptyDir or a hostPath of type Directory under the GHMS world directory"
+    - expression: >-
+        variables.containers.all(c, !has(c.ports) || c.ports.all(p,
+          !has(p.hostPort) || p.hostPort == 0 ||
+          variables.portRanges.exists(r, p.hostPort >= r[0] && p.hostPort <= r[1])))
+      message: "hostPort must be in a game port range (see admission-policy.yaml in the apps repo)"
+    - expression: >-
+        !(has(object.spec.hostNetwork) && object.spec.hostNetwork) &&
+        !(has(object.spec.hostPID) && object.spec.hostPID) &&
+        !(has(object.spec.hostIPC) && object.spec.hostIPC)
+      message: "hostNetwork, hostPID and hostIPC are not allowed"
+    - expression: >-
+        variables.containers.all(c, !has(c.securityContext) || (
+          !(has(c.securityContext.privileged) && c.securityContext.privileged) &&
+          !(has(c.securityContext.capabilities) && has(c.securityContext.capabilities.add)
+            && size(c.securityContext.capabilities.add) > 0)))
+      message: "privileged containers and added capabilities are not allowed"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: ghms-game-pods}
+spec:
+  policyName: ghms-game-pods
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: ghms-servers

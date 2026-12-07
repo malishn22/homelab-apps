@@ -1,0 +1,104 @@
+# The GHMS backend and frontend. NOT applied until cutover: the Docker GHMS must be stopped first,
+# or two backends would both write instances.json. See ../README.md, "Kubernetes".
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ghms-backend-config, namespace: ghms}
+data:
+  UVICORN_RELOAD: "false"
+  UVICORN_HOST: 0.0.0.0
+  UVICORN_PORT: "8000"
+  CONTAINER_DATA_ROOT: /data
+  # Host paths: the game pods' hostPath volumes are built from this, so it must be the real
+  # directory on the node (and under the admission policy's world root).
+  HOST_SERVERS_ROOT: /home/mali/homelab/apps/ghms/backend/data/servers
+  # Create game servers as pods in ghms-servers, not Docker containers.
+  GHMS_RUNTIME: kubernetes
+  GHMS_SERVERS_NAMESPACE: ghms-servers
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ghms-backend, namespace: ghms}
+spec:
+  replicas: 1
+  strategy:
+    # One writer of instances.json, ever: stop the old pod before starting the new one.
+    type: Recreate
+  selector: {matchLabels: {app: ghms-backend}}
+  template:
+    metadata: {labels: {app: ghms-backend}}
+    spec:
+      # Its token is how it talks to the API server (rbac.yaml). No Docker socket any more.
+      serviceAccountName: ghms-backend
+      imagePullSecrets: [{name: ghcr-pull}]
+      containers:
+        - name: backend
+          # Pinned to a digest. To deploy a new build, replace it and apply.
+          image: ghcr.io/malishn22/minecraft-backend@sha256:c9e22effb91107752d7dd67204a033d713a8adde7df6fe79d33de20a3efa9cc5
+          ports: [{name: http, containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: ghms-backend-config}
+            # Created by hand from apps/ghms/.env (CurseForge key, Modrinth settings).
+            - secretRef: {name: ghms-env}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          resources:
+            # ~60 MiB idle. Backups tar the worlds and mod installs download jars; the limit
+            # leaves room for that.
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 1Gi}
+      volumes:
+        # instances.json, worlds, backups. Type Directory: a wrong path fails instead of
+        # starting GHMS on an empty directory.
+        - name: data
+          hostPath: {path: /home/mali/homelab/apps/ghms/backend/data, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ghms-backend, namespace: ghms}
+spec:
+  # The name is load-bearing: the frontend image's nginx proxies /api to ghms-backend:8000, and
+  # Prometheus scrapes it here.
+  selector: {app: ghms-backend}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ghms-frontend, namespace: ghms}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ghms-frontend}}
+  template:
+    metadata: {labels: {app: ghms-frontend}}
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: [{name: ghcr-pull}]
+      containers:
+        - name: frontend
+          image: ghcr.io/malishn22/minecraft-frontend@sha256:5f1e149b25217dccdbc4cc14b61244e7790da49375731a274dc072f492a9f935
+          ports: [{name: http, containerPort: 80}]
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ghms-frontend, namespace: ghms}
+spec:
+  selector: {app: ghms-frontend}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+# ghms.internal -> the frontend (whose nginx proxies /api to the backend). The name must also be in
+# infra/k8s/gateway/certificate.yaml.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: ghms, namespace: ghms}
+spec:
+  parentRefs: [{name: traefik-gateway, namespace: traefik, sectionName: websecure}]
+  hostnames: [ghms.internal]
+  rules: [{backendRefs: [{name: ghms-frontend, port: 80}]}]

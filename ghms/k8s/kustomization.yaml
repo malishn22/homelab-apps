@@ -1,0 +1,15 @@
+# GHMS on Kubernetes. Plan: ~/GHMS-K8S-PLAN.md (ghms-dev: docs/kubernetes-runtime.md).
+#
+# Before cutover, apply only the guard rails (safe next to the Docker GHMS):
+#   kubectl apply -f namespace.yaml -f rbac.yaml -f admission-policy.yaml
+# At cutover (Docker GHMS stopped), everything:
+#   kubectl apply -k apps/ghms/k8s/
+# Secrets created by hand in namespace ghms, never committed (see ../README.md):
+#   ghcr-pull   GHCR read token        ghms-env   from apps/ghms/.env
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - admission-policy.yaml
+  - workloads.yaml

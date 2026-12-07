@@ -1,0 +1,39 @@
+# What the GHMS backend may do: exactly the API calls its Kubernetes runtime makes (listed in the
+# ghms-dev docstring of backend/orchestrator/runtime/kubernetes.py), and only in ghms-servers.
+# This replaces the Docker socket mount, which was full control of the host.
+#
+# Honest catch: creating pods with hostPath is still root-equivalent on its own. That's why
+# admission-policy.yaml limits WHICH pods it can create.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ghms-backend, namespace: ghms}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ghms-backend, namespace: ghms-servers}
+rules:
+  # One bare Pod per game server and per update job.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [create, get, list, watch, delete]
+  # Console output, and console commands (written to the server's stdin through exec).
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    verbs: [create, get]
+  # Read-only: a FailedMount (wrong world path) only shows up as an Event.
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [get, list]
+  # Per-server RAM/CPU from metrics-server.
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ghms-backend, namespace: ghms-servers}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ghms-backend}
+subjects: [{kind: ServiceAccount, name: ghms-backend, namespace: ghms}]
