@@ -1,13 +1,13 @@
 # homelab-apps — working notes
 
-Deployment manifests only. Read `README.md` first for the stack-by-stack detail; this file is the
+Deployment manifests only. Read `docs/notes.md` for the stack-by-stack detail; this file is the
 short list of things that are easy to get wrong here.
 
 ## The one rule
 
 **There is no application source in this repo.** Every image is `ghcr.io/malishn22/*`, built by CI
 in its own upstream repo (`ghms-dev`, `discord-bot`, `bgl-discord-bot`, `spotify-archiver`,
-`spotify-archiver-web`; `calimali-backend` is retired). Deploying is `docker compose pull && up -d` — never a build.
+`spotify-archiver-web`; `calimali-backend` is retired). Deploying is a digest bump in the manifest and `kubectl apply` — never a build.
 
 The `ghms/` Dockerfiles look buildable but are not: they use `context: ../..` and
 `COPY apps/minecraft/...`, paths that only resolve inside the upstream checkout. If a change is
@@ -30,7 +30,7 @@ Do not "fix" it to match.
 
 ## Traps
 
-- **GHMS runs on Kubernetes since 2026-12-07** (`ghms/k8s/`, `ghms/README.md`). Game servers are
+- **GHMS runs on Kubernetes since 2026-12-07** (`ghms/k8s/`, `docs/ghms.md`). Game servers are
   pods in `ghms-servers`, created by the backend through a Role (no Docker socket any more) and
   checked by the ValidatingAdmissionPolicy `ghms-game-pods`: world `hostPath` of type `Directory`
   under the servers dir, game port ranges only, nothing privileged, no API token. A new game or
@@ -39,7 +39,7 @@ Do not "fix" it to match.
   in `ghms/k8s/workloads.yaml`; `HOMELAB_ROOT` in `.env` for the Compose rollback). The game
   pods' hostPath volumes are built from it.
 - **Never run two GHMS backends.** Both would write `instances.json`. The Compose copy stays
-  stopped; scale the Deployment to 0 before ever starting it (`ghms/README.md`, Rollback).
+  stopped; scale the Deployment to 0 before ever starting it (`docs/ghms.md`, Rollback).
 - **Secrets from `.env` need quotes stripped**: `kubectl --from-env-file` keeps them, Compose
   doesn't. A quoted CurseForge key gave 403 on 2026-12-07.
 - **GHMS writes absolute host paths into `instances.json`.** Renaming any directory above

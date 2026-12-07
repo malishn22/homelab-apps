@@ -1,5 +1,5 @@
 # The GHMS backend and frontend. NOT applied until cutover: the Docker GHMS must be stopped first,
-# or two backends would both write instances.json. See ../README.md, "Kubernetes".
+# or two backends would both write instances.json. See docs/ghms.md, "Rollback to Docker".
 apiVersion: v1
 kind: ConfigMap
 metadata: {name: ghms-backend-config, namespace: ghms}

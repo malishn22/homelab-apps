@@ -4,7 +4,7 @@
 #   kubectl apply -f namespace.yaml -f rbac.yaml -f admission-policy.yaml
 # At cutover (Docker GHMS stopped), everything:
 #   kubectl apply -k apps/ghms/k8s/
-# Secrets created by hand in namespace ghms, never committed (see ../README.md):
+# Secrets created by hand in namespace ghms, never committed (see docs/ghms.md):
 #   ghcr-pull   GHCR read token        ghms-env   from apps/ghms/.env
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

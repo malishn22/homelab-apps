@@ -1,164 +1,50 @@
 # Homelab Apps
 
-Deployment manifests for the applications running on my homelab host.
+Deployment manifests for the applications running on my homelab: a single-node Kubernetes
+cluster (kubeadm) on a mini PC at home.
 
-> ⚠️ **This repository contains no application source code.**
-> Every image here is pulled from `ghcr.io/malishn22/*` and built in its own upstream repository.
-> This repo holds only the Compose files, env templates, and runtime data layout that decide how
-> those images run on the host.
+> **No application source code here.** Every image is built in its own repository and pulled
+> from `ghcr.io/malishn22/*`. This repo decides how those images run.
 
-Infrastructure — reverse proxy, monitoring, media, bookmarks — lives in the companion repo.
+Cluster, monitoring and networking live in the companion repo.
 
 [![Infra Repo](https://img.shields.io/badge/Repo-homelab--infra-blue?style=for-the-badge)](https://github.com/malishn22/homelab-infra)
 
 ---
 
-## 🧭 Where the source lives
+## 🧩 What runs here
 
-| Stack | Image | Source repository |
+| App | What it is | Source |
 |---|---|---|
-| ghms | `ghcr.io/malishn22/minecraft-backend`, `minecraft-frontend` | `malishn22/ghms-dev` |
-| discord-bot | `ghcr.io/malishn22/discord-bot` | `malishn22/discord-bot` |
-| bgl-discord-bot | `ghcr.io/malishn22/bgl-discord-bot` | `malishn22/bgl-discord-bot` |
-| spotify-archiver (scheduler) | `ghcr.io/malishn22/spotify-archiver` | `malishn22/spotify-archiver` |
-| spotify-archiver (web) | `ghcr.io/malishn22/spotify-archiver-backend`, `-frontend` | `malishn22/spotify-archiver-web` |
+| **GHMS** | Game server manager: starts Minecraft, Satisfactory and Hytale servers as pods on demand | `malishn22/ghms-dev` |
+| **spotify-archiver** | Nightly archive of my Spotify listening, with a web UI (Postgres + CronJob) | `malishn22/spotify-archiver`, `spotify-archiver-web` |
+| **discord-bot** | Discord music bot | `malishn22/discord-bot` |
+| **bgl-discord-bot** | Bot for a Discord community server | `malishn22/bgl-discord-bot` |
 
-Game servers (Satisfactory, Minecraft, Hytale) are **not stacks** — GHMS spawns them as pods
-from third-party or vendored images. See the GHMS section below.
+## ⚙️ How it works
 
-Each source repo builds and pushes its own image with a self-hosted runner on this host. Deploying
-here is `docker compose pull && docker compose up -d` — never a build.
-
-The `Dockerfile`s under `ghms/` are the exception that proves the rule: they declare
-`context: ../..` and `COPY apps/minecraft/...`, which only resolves inside the **upstream** repo's
-checkout. They are unbuildable from this repository by design.
-
-> The `apps/minecraft/` in that `COPY` is the **upstream** repo's own layout and is correct as
-> written — it is unrelated to this repo's directory, which was renamed `minecraft/` → `ghms/` in
-> July 2026. Do not "fix" it.
-
----
+- **Kubernetes manifests, applied with kustomize.** Each app has its own namespace, and its
+  images are pinned by digest.
+- **Secrets stay out of git.** They're created by hand on the host from gitignored `.env` files;
+  every app ships a `.env.example`.
+- **Least privilege by default:** non-root pods where possible, explicit memory limits, and no
+  API tokens where an app doesn't need one. GHMS creates game servers through a namespaced Role
+  plus an admission policy, instead of the Docker socket.
+- **CI** builds and pushes images from each source repo on a self-hosted runner.
 
 ## 🗂️ Repository structure
 
 ```text
 apps/
-├─ bgl-discord-bot/                     # Discord server bot — runs on Kubernetes
-│  ├─ kustomization.yaml + k8s/         # deployment, PVC; images ConfigMap from config/images/
-│  ├─ docker-compose.yml                # stopped rollback
-│  ├─ .env.example
-│  ├─ README.md
-│  └─ config/                           # config.example.json + images; real config.json gitignored
-│
-├─ discord-bot/                         # Discord music bot — runs on Kubernetes (k8s/)
-│  ├─ k8s/                              # namespace, configmap, deployment, kustomization
-│  ├─ .env.example
-│  └─ README.md
-│
-├─ ghms/                                # GHMS — game server manager (FastAPI + Vite)
-│  ├─ docker-compose.yml                # deploy: pulls GHCR images
-│  ├─ docker-compose.dev.yml            # dev: builds from the upstream checkout
-│  ├─ .env.example
-│  ├─ README.md
-│  ├─ backend/{Dockerfile, data/}       # data/ is runtime state — gitignored
-│  └─ frontend/{Dockerfile, docker-entrypoint.sh}
-│
-└─ spotify-archiver/                  # runs on Kubernetes (k8s/) — compose projects below are a stopped rollback
-   ├─ k8s/
-   ├─ README.md
-   ├─ spotify-archiver-scheduler/       # Python exporter + PostgreSQL + ofelia cron
-   │  ├─ docker-compose.yml
-   │  └─ .env.example
-   └─ spotify-archiver-web/             # Web UI over the archived data
-      ├─ docker-compose.yml
-      └─ .env.example
+├─ ghms/               # game server manager: k8s/ manifests, Compose rollback, runtime data (gitignored)
+├─ spotify-archiver/   # k8s/ manifests + the two Compose projects kept as rollback
+├─ discord-bot/        # k8s/ manifests
+├─ bgl-discord-bot/    # kustomization + k8s/, config examples
+└─ docs/               # operating notes: deploys, Secrets, rollbacks, traps, history
 ```
 
----
+## 📚 Docs
 
-## 🚀 Running a stack
-
-Every stack joins the **external** Docker bridge network `homelab`, which is created once by hand
-and shared with the infra stacks. That shared bridge is what lets Prometheus reach each container
-by name — it scrapes `ghms-backend:8000` with no IP anywhere. (There is no reverse proxy at the
-moment; services are reached on their host ports.)
-
-```bash
-docker network create homelab      # once per host, if it doesn't exist
-cd <stack>
-cp .env.example .env               # then fill in the values
-docker compose pull
-docker compose up -d
-```
-
-### `HOMELAB_ROOT`
-
-`ghms/` bind-mounts its runtime data using `${HOMELAB_ROOT}`, which must be an **absolute host
-path** to the homelab root (`~/homelab`). Set it in `ghms/.env`.
-
-It cannot be a relative path: the value is also passed to the backend as `HOST_SERVERS_ROOT` so
-that, when the backend asks Docker to create a game server container, it can specify a bind mount.
-Those paths are resolved by the Docker **daemon** on the host, not inside the backend container —
-so a path relative to the container's working directory would point at nothing.
-
----
-
-## 📦 Stack notes
-
-### calimali — retired
-
-ASP.NET Core API against PostgreSQL 16 (`malishn22/calimali-backend`). Retired 2026-12-04 as
-unused, and its directory removed from this repo; the data was kept as a restore-tested
-`pg_dumpall` outside the repo. Its compose file remains in git history if it is ever needed again.
-
-### discord-bot, bgl-discord-bot — no ports
-
-Outbound-only Discord bots: nothing listens, so neither publishes a port. Both carry
-`dns: [8.8.8.8, 8.8.4.4]` because the ISP DNS-blocks `discord.com`. **Run exactly one instance of
-each** — Discord delivers every event to every session using the same token, so a second copy
-answers every command twice. **Both bots run on Kubernetes since 2026-12-04**: see
-`discord-bot/README.md` and `bgl-discord-bot/README.md`. Its SQLite database now lives on a PVC; `bgl-discord-bot/data/` is the
-pre-migration copy, and `config/config.json` (channel IDs) became a hand-made Secret. Both stay
-gitignored, because this repo is public.
-
-### ghms — on Kubernetes since 2026-12-07 (`https://ghms.internal`)
-
-GHMS manages **all** game servers on this host — Minecraft, Hytale and Satisfactory. The directory
-was called `minecraft/` until July 2026; the `minecraft-*` image names still carry the old scope.
-
-The backend creates one pod per game server in namespace `ghms-servers` through the Kubernetes
-API, with a Role scoped to that namespace and a ValidatingAdmissionPolicy limiting what those pods
-may be (world directories, game ports, nothing privileged). That replaced the Docker socket mount,
-which was effectively host root. Game ports stay on `192.168.1.15` through `hostPort`.
-
-`docker-compose.yml` is the stopped rollback copy; `docker-compose.dev.yml` builds both images from
-an upstream checkout (use it from `ghms-dev`). See `ghms/README.md` for deploys, Secrets, rollback
-and the `instances.json` path trap.
-
-### spotify-archiver — runs on Kubernetes (`192.168.1.242:3001` / `:8001`)
-
-Moved to the cluster on 2026-12-04; see `spotify-archiver/README.md`. Postgres is a StatefulSet,
-the web backend and frontend are Deployments, and **Ofelia is gone**: the nightly sync is a
-CronJob (06:00 UTC daily). The token cache is one PVC that both the backend and the sync job
-mount. The two compose projects stay, stopped, as a rollback.
-
-### game servers — managed by GHMS, not by Compose
-
-Satisfactory (`:7777` tcp/udp + `:8888`), Minecraft (`:25565`, `:25566`) and Hytale (`:5520`) run as
-**GHMS instances** (pods since 2026-12-07). There is no compose file or manifest for them and there
-should not be one — start and stop them from the GHMS UI.
-
-Satisfactory previously ran from its own `apps/satisfactory/` stack and was migrated into GHMS on
-2026-07-04. The old compose file was left behind, and on 2026-07-22 running it took ports
-7777/8888 and knocked the live server offline. It has been deleted;
-`apps/satisfactory/satisfactory-server/` is kept only as a frozen pre-migration copy of the world
-until backups are in place.
-
----
-
-## ⚠️ Host constraints worth knowing
-
-- **Never commit a `.env`.** Every stack ships a `.env.example`; the real file is gitignored and
-  holds live credentials.
-- Images are `:latest` and pulled continuously by CI, so old layers accumulate. A weekly prune
-  (`infra/scripts/docker-cleanup.sh`) keeps `/var` from filling.
+- [`docs/ghms.md`](docs/ghms.md): GHMS on Kubernetes (deploy, Secrets, rollback, caveats)
+- [`docs/notes.md`](docs/notes.md): images and builds, Compose rollbacks, per-stack notes and traps
+- Each app's own `README.md`: how to run it
