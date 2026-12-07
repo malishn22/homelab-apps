@@ -23,8 +23,8 @@ Infrastructure — reverse proxy, monitoring, media, bookmarks — lives in the 
 | spotify-archiver (scheduler) | `ghcr.io/malishn22/spotify-archiver` | `malishn22/spotify-archiver` |
 | spotify-archiver (web) | `ghcr.io/malishn22/spotify-archiver-backend`, `-frontend` | `malishn22/spotify-archiver-web` |
 
-Game servers (Satisfactory, Minecraft, Hytale) are **not stacks** — GHMS spawns them from
-third-party or vendored images through the Docker socket. See the GHMS section below.
+Game servers (Satisfactory, Minecraft, Hytale) are **not stacks** — GHMS spawns them as pods
+from third-party or vendored images. See the GHMS section below.
 
 Each source repo builds and pushes its own image with a self-hosted runner on this host. Deploying
 here is `docker compose pull && docker compose up -d` — never a build.
@@ -121,27 +121,19 @@ answers every command twice. **Both bots run on Kubernetes since 2026-12-04**: s
 pre-migration copy, and `config/config.json` (channel IDs) became a hand-made Secret. Both stay
 gitignored, because this repo is public.
 
-### ghms — API `:8000`, web `:3010`
+### ghms — on Kubernetes since 2026-12-07 (`https://ghms.internal`)
 
 GHMS manages **all** game servers on this host — Minecraft, Hytale and Satisfactory. The directory
-was called `minecraft/` until July 2026, when it stopped being accurate; the `minecraft-*` image
-names still carry the old scope.
+was called `minecraft/` until July 2026; the `minecraft-*` image names still carry the old scope.
 
-Two networks on purpose:
+The backend creates one pod per game server in namespace `ghms-servers` through the Kubernetes
+API, with a Role scoped to that namespace and a ValidatingAdmissionPolicy limiting what those pods
+may be (world directories, game ports, nothing privileged). That replaced the Docker socket mount,
+which was effectively host root. Game ports stay on `192.168.1.15` through `hostPort`.
 
-- `homelab` — how Prometheus and the frontend reach the backend.
-- `minecraft_instances` — the network the backend *creates game server containers on*, keeping
-  per-instance servers isolated from the rest of the homelab.
-
-The backend mounts `/var/run/docker.sock` because it is a container orchestrator: it starts, stops,
-and configures game server containers on demand. Mounting the socket grants full control of the
-Docker daemon, which is effectively host root — it is deliberate here, and it is the reason this
-stack is not exposed outside the LAN.
-
-`docker-compose.dev.yml` builds both images from an upstream checkout instead of pulling; use it
-from the `ghms-dev` repo, not from here.
-
-See `ghms/README.md` for instance management and the `instances.json` path trap.
+`docker-compose.yml` is the stopped rollback copy; `docker-compose.dev.yml` builds both images from
+an upstream checkout (use it from `ghms-dev`). See `ghms/README.md` for deploys, Secrets, rollback
+and the `instances.json` path trap.
 
 ### spotify-archiver — runs on Kubernetes (`192.168.1.242:3001` / `:8001`)
 
@@ -152,9 +144,9 @@ mount. The two compose projects stay, stopped, as a rollback.
 
 ### game servers — managed by GHMS, not by Compose
 
-Satisfactory (`:7777` tcp/udp + `:8888`), Minecraft (`:25565`) and Hytale (`:5520`) run as **GHMS
-instances**. There is no compose file for them and there should not be one — start and stop them
-from the GHMS UI.
+Satisfactory (`:7777` tcp/udp + `:8888`), Minecraft (`:25565`, `:25566`) and Hytale (`:5520`) run as
+**GHMS instances** (pods since 2026-12-07). There is no compose file or manifest for them and there
+should not be one — start and stop them from the GHMS UI.
 
 Satisfactory previously ran from its own `apps/satisfactory/` stack and was migrated into GHMS on
 2026-07-04. The old compose file was left behind, and on 2026-07-22 running it took ports

@@ -1,121 +1,126 @@
 # GHMS — game server manager
 
-Self-hosted control plane for game servers. A FastAPI backend spawns and manages one container per
-game instance through the Docker socket; a Vite frontend drives it.
+Self-hosted control plane for game servers. A FastAPI backend creates one **pod** per game
+instance through the Kubernetes API; a Vite frontend drives it. **On Kubernetes since 2026-12-07**
+(Phase 7); before that it spawned Docker containers through the Docker socket.
 
-Source lives in [`malishn22/ghms-dev`](https://github.com/malishn22/ghms-dev). This directory holds
-deploy manifests and runtime state only — **never build from here.**
+Source lives in [`malishn22/ghms-dev`](https://github.com/malishn22/ghms-dev) (design:
+`docs/kubernetes-runtime.md` there). This directory holds deploy manifests and runtime state only —
+**never build from here.**
 
 | | |
 |---|---|
-| API | `:8000` (`ghms-backend`) |
-| Web | `:3010` (`ghms-frontend`) — no reverse proxy in front at the moment |
-| Images | `ghcr.io/malishn22/minecraft-backend`, `minecraft-frontend` |
+| Web | **`https://ghms.internal`** (Gateway + home CA; needs AdGuard as DNS) |
+| API | Service `ghms-backend.ghms:8000` (in-cluster; the frontend proxies `/api`) |
+| Game servers | pods in namespace `ghms-servers`, ports on `192.168.1.15` via `hostPort` |
+| Images | `ghcr.io/malishn22/minecraft-backend`, `minecraft-frontend`, pinned by digest |
 
 > The directory was called `minecraft/` until July 2026, when GHMS grew past Minecraft. The
 > `minecraft-*` image names still carry the old scope.
 
-## Run
+## How it fits together
 
-```bash
-cd ~/homelab/apps/ghms
-cp .env.example .env          # then set HOMELAB_ROOT
-docker compose pull
-docker compose up -d
+```
+ghms namespace                         ghms-servers namespace
+  ghms-frontend ──/api──▶ ghms-backend ──(API: create/delete pods)──▶ mc-srv-..., satisfactory-srv-...
+                          ServiceAccount + Role (k8s/rbac.yaml)        checked by the admission policy
+                          hostPath backend/data → /data                hostPath world dir, hostPort 25565...
 ```
 
-Deploys are normally automatic: pushing to `ghms-dev` runs lint/test → build & push to GHCR →
-a deploy job on this host's self-hosted runner that does `docker compose pull && up -d` here.
+- **Permissions** (`k8s/rbac.yaml`): the backend may create/delete/exec pods and read their logs,
+  events and metrics, **only in `ghms-servers`**. This replaced the Docker socket mount (host root).
+- **The bouncer** (`k8s/admission-policy.yaml`): every pod in `ghms-servers` must use only world
+  directories (`hostPath` type `Directory`) and game port ranges, with nothing privileged and no
+  API token. Tested by dry-running bad pods as the backend; see the file's header.
+- **Memory**: each server's request = limit = its RAM setting. If the node can't fit it, the
+  start is refused with "not enough memory" (allocatable is ~22.7 GiB; the 12 G + 8 G pair doesn't fit).
+- **Players** reach `192.168.1.15:<port>` as before. `hostPort` DNATs to the pod without SNAT, so
+  servers see real player IPs, and the router forwards are unchanged.
+
+## Deploy
+
+```bash
+kubectl apply --server-side -k ~/homelab/apps/ghms/k8s/
+```
+
+A new build: replace the image digest in `k8s/workloads.yaml` and apply. (The ghms-dev deploy
+workflow still targets Docker Compose and is disabled until it's switched to this.)
+
+Secrets, created by hand, never committed:
+
+```bash
+# GHCR read token: the same one as the other apps (copied, so the value is never printed)
+kubectl -n discord-bot get secret ghcr-pull -o json | python3 -c "import json,sys;s=json.load(sys.stdin);print(json.dumps({'apiVersion':'v1','kind':'Secret','type':s['type'],'metadata':{'name':'ghcr-pull','namespace':'ghms'},'data':s['data']}))" | kubectl apply -f -
+
+# App settings from .env. Strip surrounding quotes: Compose does, kubectl does NOT, and a quoted
+# CurseForge key gives 403 on every mod lookup.
+cd ~/homelab/apps/ghms && grep -E '^(CURSEFORGE_API_KEY|CURSEFORGE_BASE_URL|MODRINTH_BASE_URL|MODRINTH_USER_AGENT)=' .env \
+  | sed -E "s/=([\"'])(.*)\1$/=\2/" \
+  | kubectl -n ghms create secret generic ghms-env --from-env-file=/dev/stdin --dry-run=client -o yaml | kubectl apply -f -
+```
+
+### Rollback to Docker
+
+The Compose stack is **stopped, not removed** (`docker-compose.yml`, same data directory):
+
+```bash
+kubectl -n ghms scale deploy/ghms-backend --replicas=0    # never two backends on instances.json
+docker compose -f ~/homelab/apps/ghms/docker-compose.yml start
+```
+
+Game servers then run as Docker containers again (GHMS's default runtime).
 
 ## Instances
 
-Game servers are **not** Compose services. GHMS creates them on demand and records them in
+Game servers are **not** stacks or manifests. GHMS creates them on demand and records them in
 `backend/data/instances/instances.json`. Start and stop them from the GHMS UI.
 
-| Instance | Game | ID | Port |
+| Instance | Game | Port | RAM |
 |---|---|---|---|
-| My Minecraft Server | minecraft | `srv-xxxxxxxx` | 25565 |
-| My Hytale Server | hytale | `srv-yyyyyyyy` | 5520 |
-| My Satisfactory Server | satisfactory | `srv-zzzzzzzz` | 7777 tcp+udp, 8888 |
-
-They join `minecraft_instances`, a separate bridge from `homelab`, so game servers stay isolated
-from the rest of the stack.
+| Craftoria Server 5 | minecraft | 25565 | 12 G |
+| My Modpack | minecraft | 25566 | 7 G |
+| YYO Server | satisfactory | 7777 tcp+udp, 8888 | 8 G |
+| My Hytale Server | hytale | 5520 udp | 8 G |
 
 ## Caveats
 
-### Never write a compose file for a game server
+### Stop can cut a save short (fix pending in ghms-dev)
 
-Satisfactory was migrated from its own `apps/satisfactory/` stack into GHMS on 2026-07-04, but the
-old compose file was left behind. On 2026-07-22 a `docker compose up` in that directory grabbed
-ports 7777/8888 and knocked the live server offline — GHMS could not restart its own container and
-reported `Bind for 0.0.0.0:8888 failed: port is already allocated`.
-
-Two systems allocate host ports on this box — Compose files by hand, GHMS per instance — and
-neither knows about the other. Docker only refuses at bind time, so you find out when something
-breaks. Check `~/homelab/PORTS.md` before claiming a port.
+Stop deletes the pod with a **20 s** grace period, then the server is killed. A large modpack can
+still be saving at that point: on 2026-12-07 the region files were written but `playerdata` and
+`level.dat` were not. Docker GHMS used the same 20 s. The fix (send the game's own `stop`
+command, wait longer) is queued for ghms-dev. Until then, run `save-all` from the console before Stop.
 
 ### `instances.json` stores absolute host paths
 
 `instance_dir` and `extract_dir` are written as full host paths like
 `~/homelab/apps/ghms/backend/data/servers/...`. **Renaming any directory above
-`backend/data/servers/` breaks instances until this file is edited to match.**
+`backend/data/servers/` breaks instances until this file is edited to match**, and the admission
+policy's world root (`k8s/admission-policy.yaml`) and `HOST_SERVERS_ROOT` (`k8s/workloads.yaml`)
+must follow. The Minecraft entries store a *container-side* path (`/data/servers/...`) while
+Hytale and Satisfactory store host paths.
 
-The field is also inconsistent: the Minecraft instance stores a *container-side* path
-(`/data/servers/minecraft/srv-xxxxxxxx`) while Hytale and Satisfactory store host paths. Only the
-host-path entries need editing on a rename — changing the container-side one breaks it.
+On Kubernetes a wrong path **fails loudly**: the pod's world volume is `hostPath` type
+`Directory`, so a missing directory is a FailedMount that GHMS shows as an error. Under Docker,
+the daemon created the missing directory and booted an **empty world** reporting ONLINE.
 
-### After any path change, remove the instance containers
+### Ports: the scheduler only knows pods
 
-A container's bind mount is resolved at **creation** and baked into its config. Rename a directory
-and an existing container still points at the old path — and because Docker **auto-creates missing
-bind-mount source directories**, starting it does not error. It silently creates an empty folder
-and boots the server with a **brand new empty world**, reporting ONLINE.
-
-```bash
-docker rm satisfactory-srv-xxxxxxxx     # then Start from the UI
-```
-
-GHMS then builds a fresh container against the corrected path. Verify the world is the real one by
-checking that saves carry today's date and keep advancing:
-
-```bash
-find backend/data/servers/satisfactory/srv-xxxxxxxx/saved -name '*.sav' \
-  -printf '%TY-%Tm-%Td %TH:%TM %p\n' | sort | tail -3
-```
-
-### `HOMELAB_ROOT` must be an absolute host path
-
-Set in `.env` to `~/homelab`. It is passed to the backend as `HOST_SERVERS_ROOT` and used
-to build bind-mount paths for containers the backend spawns. Those are resolved by the Docker
-**daemon** on the host, not inside the backend container, so a relative path silently points at
-nothing.
-
-### The backend mounts `/var/run/docker.sock`
-
-Full control of the Docker daemon — effectively host root. Deliberate, since GHMS is a container
-orchestrator, and the reason this stack is not exposed outside the LAN.
-
-### Stop game servers gracefully
-
-Use the UI's Stop button. If you must use the CLI, allow time for the world to flush — `docker
-stop` defaults to a 10-second grace period before `SIGKILL`, which is not always enough:
-
-```bash
-docker stop -t 60 satisfactory-srv-xxxxxxxx
-```
-
-`docker stop` also leaves GHMS believing the instance is still ONLINE until it next polls.
+Two game servers on the same port: the second stays Pending and GHMS says "port in use". But a
+host process or Docker container holding that port is invisible to the scheduler. Check
+`~/homelab/PORTS.md`. The admission policy only allows the game port ranges listed in its file.
 
 ## Files
 
 ```
 ghms/
-├─ docker-compose.yml           deploy — pulls GHCR images
-├─ docker-compose.dev.yml       dev — builds from the upstream checkout (run from ghms-dev)
-├─ .env.example
-├─ backend/{Dockerfile, data/}  data/ is runtime state — gitignored
+├─ k8s/                          the deployment (namespaces, RBAC, policy, workloads)
+├─ docker-compose.yml            Docker rollback copy (stopped)
+├─ docker-compose.dev.yml        dev — builds from the upstream checkout (run from ghms-dev)
+├─ .env.example                  .env feeds the ghms-env Secret (and the Compose rollback)
+├─ backend/{Dockerfile, data/}   data/ is runtime state — gitignored
 └─ frontend/{Dockerfile, docker-entrypoint.sh}
 ```
 
 `backend/data/` holds `instances/` (instance registry + backup settings), `servers/` (per-instance
-game data, several GB), `backups/`, and the `*-defaults` templates applied to new servers.
+game data, ~33 G), `backups/`, and the `*-defaults` templates applied to new servers.

@@ -25,28 +25,35 @@ Do not "fix" it to match.
   `README.md`. Every stack has its own `README.md`.
   calimali was retired and its directory removed on 2026-12-04 (data kept as a `pg_dumpall`, off-repo).
 - All stacks join the external bridge network `homelab`. Declare it `external: true` — never let
-  Compose create its own, or Prometheus loses name resolution to the container. (GHMS-spawned game
-  servers are the exception: they go on `minecraft_instances`, deliberately isolated.)
+  Compose create its own, or Prometheus loses name resolution to the container. (Since 2026-12-07
+  GHMS and its game servers are on Kubernetes, so this only matters for the Compose rollback copies.)
 
 ## Traps
 
-- **`HOMELAB_ROOT` must be an absolute host path.** It is passed through to the GHMS backend as
-  `HOST_SERVERS_ROOT` and used to build bind-mount paths for containers the backend spawns. Those
-  are resolved by the Docker daemon on the host, so a relative path silently points at nothing.
-- **`ghms` mounts `/var/run/docker.sock`.** That is full control of the Docker daemon, effectively
-  host root. It is intentional (GHMS spawns server containers) but never add it to another service
-  casually. (spotify's Ofelia also had it, until the sync became a Kubernetes CronJob.)
+- **GHMS runs on Kubernetes since 2026-12-07** (`ghms/k8s/`, `ghms/README.md`). Game servers are
+  pods in `ghms-servers`, created by the backend through a Role (no Docker socket any more) and
+  checked by the ValidatingAdmissionPolicy `ghms-game-pods`: world `hostPath` of type `Directory`
+  under the servers dir, game port ranges only, nothing privileged, no API token. A new game or
+  port range needs that policy extended, or every start is denied.
+- **`HOST_SERVERS_ROOT` must be the absolute host path** of `ghms/backend/data/servers` (ConfigMap
+  in `ghms/k8s/workloads.yaml`; `HOMELAB_ROOT` in `.env` for the Compose rollback). The game
+  pods' hostPath volumes are built from it.
+- **Never run two GHMS backends.** Both would write `instances.json`. The Compose copy stays
+  stopped; scale the Deployment to 0 before ever starting it (`ghms/README.md`, Rollback).
+- **Secrets from `.env` need quotes stripped**: `kubectl --from-env-file` keeps them, Compose
+  doesn't. A quoted CurseForge key gave 403 on 2026-12-07.
 - **GHMS writes absolute host paths into `instances.json`.** Renaming any directory above
   `ghms/backend/data/servers/` silently breaks instances until that file is edited too. Worse, a
   container created *before* such a rename keeps the old path baked into its mount config, and
   Docker **auto-creates missing bind-mount sources** — so starting it yields an empty world with no
-  error. After any path change, `docker rm` the instance containers so GHMS rebuilds them.
+  error. (On Kubernetes the world volume is `type: Directory`, so a wrong path now fails loudly
+  instead.)
   Inconsistency to know about: the Minecraft instance stores a *container-side* path
   (`/data/servers/...`) in that same field while Hytale and Satisfactory store host paths.
 - **Game servers are GHMS instances, not stacks.** Never write a compose file for one. A leftover
   `apps/satisfactory/docker-compose.yml` took ports 7777/8888 on 2026-07-22 and knocked the live
-  server offline. Two systems allocate host ports here — Compose by hand, GHMS per instance — and
-  neither knows about the other. Check `~/homelab/PORTS.md` first.
+  server offline. GHMS's hostPorts are checked by the scheduler against other pods only, not
+  against host processes or Docker. Check `~/homelab/PORTS.md` first.
 - **No Postgres on the host any more.** spotify-archiver's runs in Kubernetes (`postgres-0`, not
   exposed on the LAN); calimali's is retired. Reach it with `kubectl -n spotify-archiver exec postgres-0 -- psql ...`.
 - **Exactly one instance of each Discord bot.** Same token on two sessions = every command
