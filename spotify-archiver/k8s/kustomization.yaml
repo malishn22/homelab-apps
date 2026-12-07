@@ -11,3 +11,4 @@ resources:
   - backend.yaml
   - frontend.yaml
   - cronjob.yaml
+  - httproute.yaml
