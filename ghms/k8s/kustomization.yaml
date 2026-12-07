@@ -13,3 +13,4 @@ resources:
   - rbac.yaml
   - admission-policy.yaml
   - workloads.yaml
+  - deployer.yaml

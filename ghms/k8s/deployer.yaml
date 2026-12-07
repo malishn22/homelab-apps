@@ -1,0 +1,24 @@
+# The identity ghms-dev's deploy workflow uses (self-hosted runner, ~/.kube/ghms-deployer.conf).
+# It can point the two GHMS Deployments at a new image and watch the rollout, nothing else: the
+# runner runs as the same user as the admin kubeconfig, so it must never use that one.
+# The token Secret and the kubeconfig are created on the box, see docs/ghms.md, "Deploys".
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ghms-deployer, namespace: ghms}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ghms-deployer, namespace: ghms}
+rules:
+  # set image = get + patch; rollout status = a watch filtered to the one name.
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [ghms-backend, ghms-frontend]
+    verbs: [get, patch, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ghms-deployer, namespace: ghms}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ghms-deployer}
+subjects: [{kind: ServiceAccount, name: ghms-deployer, namespace: ghms}]

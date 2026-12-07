@@ -43,8 +43,42 @@ ghms namespace                         ghms-servers namespace
 kubectl apply --server-side -k ~/homelab/apps/ghms/k8s/
 ```
 
-A new build: replace the image digest in `ghms/k8s/workloads.yaml` and apply. (The ghms-dev deploy
-workflow still targets Docker Compose and is disabled until it's switched to this.)
+### Deploys
+
+A push to ghms-dev `main` builds both images, then its **Deploy to Mini PC** job (self-hosted
+runner on this box) runs `kubectl set image` with the new digests and waits for the rollout. Its
+job summary lists the digests: **copy them into `ghms/k8s/workloads.yaml`**, or the next
+`kubectl apply -k` rolls GHMS back to the old build.
+
+The job logs in as the ServiceAccount `ghms-deployer` (`ghms/k8s/deployer.yaml`): get, patch and
+watch the two GHMS Deployments, nothing else. The runner runs as the same user as the admin
+kubeconfig, which is why it gets its own. Its kubeconfig, `~/.kube/ghms-deployer.conf` (mode 600),
+is built from a token Secret:
+
+```bash
+kubectl -n ghms apply -f - <<'EOF'
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghms-deployer-token
+  annotations: {kubernetes.io/service-account.name: ghms-deployer}
+type: kubernetes.io/service-account-token
+EOF
+F=~/.kube/ghms-deployer.conf; CA=$(mktemp); umask 077
+kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > $CA
+kubectl --kubeconfig=$F config set-cluster k8s --embed-certs --certificate-authority=$CA \
+  --server=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+kubectl --kubeconfig=$F config set-credentials ghms-deployer \
+  --token=$(kubectl -n ghms get secret ghms-deployer-token -o jsonpath='{.data.token}' | base64 -d)
+kubectl --kubeconfig=$F config set-context ghms --cluster=k8s --user=ghms-deployer --namespace=ghms
+kubectl --kubeconfig=$F config use-context ghms; rm $CA
+kubectl --kubeconfig=$F auth can-i patch deployment/ghms-backend   # yes
+kubectl --kubeconfig=$F auth can-i get secrets                     # no
+```
+
+To revoke it, delete the Secret `ghms-deployer-token`: the token stops working at once.
+
+### Secrets
 
 Secrets, created by hand, never committed:
 
@@ -84,12 +118,13 @@ Game servers are **not** stacks or manifests. GHMS creates them on demand and re
 
 ## Caveats
 
-### Stop can cut a save short (fix pending in ghms-dev)
+### Stop waits up to 120 s for the save
 
-Stop deletes the pod with a **20 s** grace period, then the server is killed. A large modpack can
-still be saving at that point: on 2026-12-07 the region files were written but `playerdata` and
-`level.dat` were not. Docker GHMS used the same 20 s. The fix (send the game's own `stop`
-command, wait longer) is queued for ghms-dev. Until then, run `save-all` from the console before Stop.
+Stop sends Minecraft its own `stop` command and waits up to **120 s** for it to save and exit,
+then removes the pod (other games: SIGTERM, same 120 s). It used to be 20 s, and on 2026-12-07 a
+modpack lost its `playerdata` and `level.dat` to it. A `[WARN] ... save may be incomplete` line
+means the 120 s ran out. Pods also carry `terminationGracePeriodSeconds: 120`, so a pod deleted
+by hand gets the same time.
 
 ### `instances.json` stores absolute host paths
 
