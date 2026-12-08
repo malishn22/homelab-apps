@@ -11,4 +11,6 @@ resources:
   - backend.yaml
   - frontend.yaml
   - cronjob.yaml
+  - cronjob-feeds.yaml
+  - deployer.yaml
   - httproute.yaml

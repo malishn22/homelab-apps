@@ -1,0 +1,41 @@
+# One-time (or re-)login for playlist feeds. NOT in kustomization.yaml: apply it by hand, attach,
+# log in, delete it. Writes librespot's stored login onto the token-cache PVC.
+#
+#   kubectl apply -f k8s/feeds-login-pod.yaml
+#   kubectl -n spotify-archiver wait --for=condition=Ready pod/feeds-login
+#   kubectl -n spotify-archiver attach -it feeds-login
+#     -> open the printed URL, approve, paste back the 127.0.0.1:5588 URL the browser lands on
+#   kubectl -n spotify-archiver delete pod feeds-login
+apiVersion: v1
+kind: Pod
+metadata:
+  name: feeds-login
+  namespace: spotify-archiver
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  imagePullSecrets: [{name: ghcr-pull}]
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: login
+      # Same digest as cronjob-feeds.yaml.
+      image: ghcr.io/malishn22/spotify-archiver@sha256:e1ee119170f9c286c3fbf6b3bb6ed72d40b340e37b03a3241b98fc64b86be37a
+      command: ["python", "-m", "src.main", "feeds", "login"]
+      stdin: true
+      tty: true
+      envFrom:
+        - configMapRef: {name: spotify-config}
+        - secretRef: {name: spotify-sync-env}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: ["ALL"]}
+      volumeMounts:
+        - {name: token-cache, mountPath: /app/.spotify_cache_dir}
+  volumes:
+    - name: token-cache
+      persistentVolumeClaim: {claimName: token-cache}

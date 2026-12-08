@@ -1,0 +1,61 @@
+# Playlist feeds: once a week, copy new tracks from source playlists (Discover Weekly, Release Radar,
+# artist "track ID" playlists) into your own. Pairs are set up on the web UI's Feeds page.
+# Same image as spotify-sync: bump both digests together.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: spotify-feeds
+  namespace: spotify-archiver
+spec:
+  # Saturday 10:00 Istanbul. Release Radar turns over on Friday and Discover Weekly on Monday,
+  # so Saturday sees both of this week's lists. Clear of the nightly sync (06:00 UTC = 09:00 here).
+  schedule: "0 10 * * 6"
+  timeZone: Europe/Istanbul
+  concurrencyPolicy: Forbid
+  # If the box is off on Saturday morning, still run when it's back, up to 36 h late: still well
+  # before Monday, when Discover Weekly is replaced.
+  startingDeadlineSeconds: 129600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # No retry. A re-run is harmless (it only adds what's missing), but a failed run usually means
+      # librespot needs attention, not another attempt. KubeJobFailed reports it.
+      backoffLimit: 0
+      # A run takes minutes. The ceiling is high on purpose: a long Spotify rate limit is slept
+      # out rather than failing the run, and that wait can be hours.
+      activeDeadlineSeconds: 172800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          imagePullSecrets: [{name: ghcr-pull}]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: feeds
+              image: ghcr.io/malishn22/spotify-archiver@sha256:e1ee119170f9c286c3fbf6b3bb6ed72d40b340e37b03a3241b98fc64b86be37a
+              # migrate first, like spotify-sync: whichever job runs first after a deploy applies new
+              # migrations (feed_pairs/feed_runs arrived in 004).
+              command: ["bash", "-c", "python -m src.main migrate && exec python -m src.main feeds run"]
+              envFrom:
+                - configMapRef: {name: spotify-config}
+                - secretRef: {name: spotify-sync-env}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: ["ALL"]}
+              resources:
+                # Same as spotify-sync until a real run has been measured.
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {memory: 1Gi}
+              volumeMounts:
+                # The Spotify OAuth token (for writing) and librespot's stored login (for reading)
+                # both live on this PVC.
+                - {name: token-cache, mountPath: /app/.spotify_cache_dir}
+          volumes:
+            - name: token-cache
+              persistentVolumeClaim: {claimName: token-cache}

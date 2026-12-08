@@ -12,5 +12,8 @@ data:
   # it back into the login command, so it never has to reach the server.
   SPOTIFY_REDIRECT_URI: http://127.0.0.1:8889/callback
   SPOTIFY_CACHE_PATH: /app/.spotify_cache_dir/token.json
+  # librespot's stored login for the feeds job (reads Spotify-owned playlists). Written by
+  # k8s/feeds-login-pod.yaml, refreshed by each feeds run.
+  LIBRESPOT_CREDENTIALS_PATH: /app/.spotify_cache_dir/librespot_credentials.json
   EXPORT_DIR: /app/exports
   LOG_LEVEL: INFO

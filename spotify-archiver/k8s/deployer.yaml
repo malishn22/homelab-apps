@@ -1,0 +1,30 @@
+# The identity the deploy jobs of spotify-archiver and spotify-archiver-web use (self-hosted runners,
+# ~/.kube/spotify-deployer.conf). Same pattern as ghms/k8s/deployer.yaml: it can point the two
+# Deployments and the two CronJobs at a new image and watch the rollout, nothing else. The runners
+# run as the same user as the admin kubeconfig, so they must never use that one.
+# The token Secret and the kubeconfig are created on the box, see ../README.md, "Deploys".
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: spotify-deployer, namespace: spotify-archiver}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: spotify-deployer, namespace: spotify-archiver}
+rules:
+  # set image = get + patch; rollout status = a watch filtered to the one name.
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [backend, frontend]
+    verbs: [get, patch, list, watch]
+  # CronJobs have no rollout: the next Job simply starts from the new image.
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    resourceNames: [spotify-sync, spotify-feeds]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: spotify-deployer, namespace: spotify-archiver}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: spotify-deployer}
+subjects: [{kind: ServiceAccount, name: spotify-deployer, namespace: spotify-archiver}]
