@@ -37,7 +37,7 @@ spec:
           # Static SPA + nginx, which proxies /api and /callback to `backend:8000`. nginx resolves
           # that name once at startup, so the `backend` Service must exist first (it does: same
           # kustomization; a Service name resolves even before it has endpoints).
-          image: ghcr.io/malishn22/spotify-archiver-frontend@sha256:aa37136fb2668252bceac05cb88ef847fef2e5c4f311ba52555431aa5466c8f6
+          image: ghcr.io/malishn22/spotify-archiver-frontend@sha256:4e6770289d47614074ee4c902a7c22a3fcce4c3efc07286e29a6193153d59b13
           ports:
             - {name: http, containerPort: 80}
           securityContext:

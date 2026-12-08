@@ -69,7 +69,7 @@ spec:
             limits: {memory: 64Mi}
       containers:
         - name: backend
-          image: ghcr.io/malishn22/spotify-archiver-backend@sha256:c3da6bf3ba2231553577fcf98c0cb5bb281e80042b2907e6c2172be19b4d89e3
+          image: ghcr.io/malishn22/spotify-archiver-backend@sha256:fa75a94acc6789813994986327247589a2b4172979c22aece8ae688d5d2d2e2e
           envFrom:
             - configMapRef: {name: spotify-config}
             - secretRef: {name: spotify-backend-env}

@@ -34,7 +34,7 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           containers:
             - name: sync
-              image: ghcr.io/malishn22/spotify-archiver@sha256:e1ee119170f9c286c3fbf6b3bb6ed72d40b340e37b03a3241b98fc64b86be37a
+              image: ghcr.io/malishn22/spotify-archiver@sha256:326cc6f6087d5fc80b4b31d2a71a0f7f7f0e64a9e4b7a52796e71231f79bfcac
               # The image's entrypoint is `migrate; sleep infinity` (built for Ofelia). Override it.
               command: ["bash", "-c", "python -m src.main migrate && exec python -m src.main run"]
               envFrom:
