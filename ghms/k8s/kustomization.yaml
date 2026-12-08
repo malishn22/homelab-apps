@@ -1,4 +1,4 @@
-# GHMS on Kubernetes. Plan: ~/GHMS-K8S-PLAN.md (ghms-dev: docs/kubernetes-runtime.md).
+# GHMS on Kubernetes. Design: ../../docs/ghms.md (ghms-dev: docs/kubernetes-runtime.md).
 #
 # Before cutover, apply only the guard rails (safe next to the Docker GHMS):
 #   kubectl apply -f namespace.yaml -f rbac.yaml -f admission-policy.yaml
