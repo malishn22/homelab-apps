@@ -59,6 +59,9 @@ Do not "fix" it to match.
 - **Exactly one instance of each Discord bot.** Same token on two sessions = every command
   answered twice. Both bots run on Kubernetes (`replicas: 1` plus `strategy: Recreate`); never
   `docker compose up` their old stacks alongside.
+- **Apply stacks with `scripts/apply.sh <stack>`, never a bare `kubectl apply -k`.** CI deploys
+  move the cluster ahead of git; a bare apply rolls the app back to git's older digest. The
+  script refuses on any image mismatch and prints the live digest to copy into the manifest.
 - **Kustomizations that embed files live at the stack root** (`bgl-discord-bot/kustomization.yaml`),
   because kustomize reads nothing above its own directory. Apply them with `--server-side`: big
   ConfigMaps overflow client-side apply's 256 KB annotation.

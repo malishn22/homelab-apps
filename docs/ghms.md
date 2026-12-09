@@ -40,7 +40,7 @@ ghms namespace                         ghms-servers namespace
 ## Deploy
 
 ```bash
-kubectl apply --server-side -k ~/homelab/apps/ghms/k8s/
+~/homelab/apps/scripts/apply.sh ghms   # guarded kubectl apply --server-side -k ghms/k8s/
 ```
 
 ### Deploys

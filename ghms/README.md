@@ -8,7 +8,7 @@ Source: [`malishn22/ghms-dev`](https://github.com/malishn22/ghms-dev).
 |---|---|
 | Web | `https://ghms.internal` |
 | Game servers | pods in namespace `ghms-servers`, reachable on the host's address by port |
-| Deploy | `kubectl apply --server-side -k k8s/` |
+| Deploy | `../scripts/apply.sh ghms` (guarded `kubectl apply --server-side -k k8s/`) |
 
 Game servers are started and stopped from the web UI, not from manifests.
 

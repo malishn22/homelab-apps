@@ -49,7 +49,7 @@ spec:
           # Pinned to a digest: this exact image, whatever :latest points at later.
           # To deploy a new build, replace the digest (from `docker buildx imagetools inspect` or
           # the GHCR package page) and `kubectl apply -k`.
-          image: ghcr.io/malishn22/discord-bot@sha256:bcc3ce38cb54f89b5ea2748fced15b1f3d42525cab755047518af90d73d46273
+          image: ghcr.io/malishn22/discord-bot@sha256:86035cee37fc046e8a10aa05fd2863a83ffb75640287e414c10d70aba9aa9946
           envFrom:
             - configMapRef:
                 name: discord-bot-config

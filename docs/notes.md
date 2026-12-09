@@ -7,7 +7,15 @@ choices. Per-app runbooks live next to each app (`<app>/README.md`); GHMS's is [
 
 Each source repo builds and pushes its own image with a self-hosted runner on this host. Deploying
 here is never a build: each app's manifests pin an image digest, and a deploy is a new digest plus
-`kubectl apply --server-side -k <app>/k8s/` (or the app root for kustomizations that embed files).
+`scripts/apply.sh <app>`, which finds the kustomization (`<app>/k8s/`, or the app root for those
+that embed files) and applies it server-side.
+
+**Never a bare `kubectl apply -k`.** CI deploys (`kubectl set image` from the self-hosted runners)
+put the cluster ahead of git until someone copies the digest back; a bare apply quietly rolls the
+app back to git's older image (bgl-discord-bot, 2026-12-09). `scripts/apply.sh` compares every
+container image first and refuses on a mismatch, printing the live digest to copy. `--rollback`
+overrides it when git's older image really is wanted; extra args such as `--dry-run=server` pass
+through.
 
 The `Dockerfile`s under `ghms/` are the exception that proves the rule: they declare
 `context: ../..` and `COPY apps/minecraft/...`, which only resolves inside the **upstream** repo's
