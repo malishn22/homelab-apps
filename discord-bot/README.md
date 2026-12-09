@@ -17,6 +17,7 @@ copies answer every command twice.
 | `namespace.yaml` | Namespace `discord-bot`, Pod Security `restricted` enforced | — |
 | `configmap.yaml` | The non-secret settings | the harmless half of `.env` |
 | `deployment.yaml` | One pod, `strategy: Recreate`, image pinned by digest | the `bot:` service |
+| `deployer.yaml` | ServiceAccount `discord-bot-deployer` for CD: may only set the image of `discord-bot` and watch the rollout | — |
 | `kustomization.yaml` | Lets `kubectl apply -k k8s/` apply all of it | — |
 
 Two Secrets are **created by hand on the box and never committed**:
@@ -36,14 +37,47 @@ To change a secret, delete and recreate it, then restart the pod with
 `kubectl -n discord-bot rollout restart deploy/discord-bot`. Env vars are read once, at container
 start.
 
-### Deploy a new build
+### Deploys
 
-There is no CI deploy for this bot. Get the new image's digest and replace it in
-`deployment.yaml`:
+A push to `malishn22/discord-bot` builds the image, then its **deploy** job runs on that repo's
+self-hosted runner (`~/runners/discord-bot`, see `infra/ci/README.md`): `kubectl set image` with
+the new digest, then `kubectl rollout status --timeout=10m`. The job summary prints the digest:
+**copy it into `deployment.yaml`**, or the next `kubectl apply -k` rolls the bot back to the old
+build. Same pattern as GHMS (`docs/ghms.md`). Flux image automation is the planned end of the
+hand copy.
+
+The job logs in as the ServiceAccount `discord-bot-deployer` (`k8s/deployer.yaml`): get, patch and watch
+`deployment/discord-bot`, nothing else. The runner runs as the same user as the admin kubeconfig, which
+is why it gets its own: `~/.kube/discord-bot-deployer.conf` (mode 600), built from a token Secret:
+
+```bash
+kubectl -n discord-bot apply -f - <<'EOF'
+apiVersion: v1
+kind: Secret
+metadata:
+  name: discord-bot-deployer-token
+  annotations: {kubernetes.io/service-account.name: discord-bot-deployer}
+type: kubernetes.io/service-account-token
+EOF
+F=~/.kube/discord-bot-deployer.conf; CA=$(mktemp); umask 077
+kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > $CA
+kubectl --kubeconfig=$F config set-cluster k8s --embed-certs --certificate-authority=$CA \
+  --server=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+kubectl --kubeconfig=$F config set-credentials discord-bot-deployer \
+  --token=$(kubectl -n discord-bot get secret discord-bot-deployer-token -o jsonpath='{.data.token}' | base64 -d)
+kubectl --kubeconfig=$F config set-context discord-bot --cluster=k8s --user=discord-bot-deployer --namespace=discord-bot
+kubectl --kubeconfig=$F config use-context discord-bot; rm $CA
+kubectl --kubeconfig=$F auth can-i patch deployment/discord-bot   # yes
+kubectl --kubeconfig=$F auth can-i get secrets                     # no
+```
+
+To revoke it, delete the Secret `discord-bot-deployer-token`: the token stops working at once.
+
+By hand (CI down, or a rollback): replace the digest in `deployment.yaml`, then
 
 ```bash
 docker buildx imagetools inspect ghcr.io/malishn22/discord-bot:latest --format '{{.Manifest.Digest}}'
-kubectl apply -k k8s/
+~/homelab/apps/scripts/apply.sh discord-bot
 kubectl -n discord-bot rollout status deploy/discord-bot
 ```
 
