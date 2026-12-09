@@ -1,129 +1,80 @@
 {
-  "lfgChannelId": "",
+  "lfgChannelId": "REPLACE_WITH_LFG_CHANNEL_ID",
   "cooldownMinutes": 5,
-  "eventRequestsChannelId": "",
-  "eventReviewChannelId": "",
-  "eventAnnouncementsChannelId": "",
-  "inviteLogChannelId": "",
+  "eventRequestsChannelId": "REPLACE_WITH_EVENT_REQUESTS_CHANNEL_ID",
+  "eventReviewChannelId": "REPLACE_WITH_EVENT_REVIEW_CHANNEL_ID",
+  "eventAnnouncementsChannelId": "REPLACE_WITH_EVENT_ANNOUNCEMENTS_CHANNEL_ID",
   "eventCooldownMinutes": 60,
+  "inviteLogChannelId": "REPLACE_WITH_INVITE_LOG_CHANNEL_ID",
+  "welcome": {
+    "channelId": "REPLACE_WITH_FRESH_SPAWN_CHANNEL_ID",
+    "bannerFile": "images/welcome-banner.webp",
+    "message": "Welcome {user} to **BGL**! You can choose your gaming roles and name color in <#REPLACE_WITH_ROLES_CHANNEL_ID>!"
+  },
   "games": [
     {
       "key": "lol",
       "name": "League of Legends",
-      "roleId": "",
+      "roleId": "REPLACE_WITH_ROLE_ID",
       "imageFile": "images/lol.png",
       "color": "#c8a24a",
       "modes": [
-        {
-          "key": "any",
-          "name": "Any"
-        },
-        {
-          "key": "aram-mayhem",
-          "name": "ARAM Mayhem"
-        },
-        {
-          "key": "normal",
-          "name": "Normal / Ranked"
-        },
-        {
-          "key": "aram",
-          "name": "ARAM"
-        },
-        {
-          "key": "customs",
-          "name": "Customs"
-        }
+        { "key": "any", "name": "Any" },
+        { "key": "aram-mayhem", "name": "ARAM Mayhem" },
+        { "key": "normal", "name": "Normal / Ranked" },
+        { "key": "aram", "name": "ARAM" },
+        { "key": "customs", "name": "Customs" }
       ]
     },
     {
       "key": "overwatch",
       "name": "Overwatch",
-      "roleId": "",
+      "roleId": "REPLACE_WITH_ROLE_ID",
       "imageFile": "images/overwatch.png",
       "color": "#f99e1a",
       "modes": [
-        {
-          "key": "any",
-          "name": "Any"
-        },
-        {
-          "key": "quick-play",
-          "name": "Quick Play"
-        },
-        {
-          "key": "competitive",
-          "name": "Competitive"
-        },
-        {
-          "key": "stadium",
-          "name": "Stadium"
-        },
-        {
-          "key": "arcade",
-          "name": "Arcade"
-        },
-        {
-          "key": "custom",
-          "name": "Custom Game"
-        }
+        { "key": "any", "name": "Any" },
+        { "key": "quick-play", "name": "Quick Play" },
+        { "key": "competitive", "name": "Competitive" },
+        { "key": "stadium", "name": "Stadium" },
+        { "key": "arcade", "name": "Arcade" },
+        { "key": "custom", "name": "Custom Game" }
       ]
     },
     {
       "key": "valorant",
       "name": "Valorant",
-      "roleId": "",
+      "roleId": "REPLACE_WITH_ROLE_ID",
       "imageFile": "images/valorant.jpg",
       "color": "#ff4655",
       "modes": [
-        {
-          "key": "any",
-          "name": "Any"
-        },
-        {
-          "key": "unrated",
-          "name": "Unrated"
-        },
-        {
-          "key": "competitive",
-          "name": "Competitive"
-        },
-        {
-          "key": "swiftplay",
-          "name": "Swiftplay"
-        },
-        {
-          "key": "spike-rush",
-          "name": "Spike Rush"
-        },
-        {
-          "key": "deathmatch",
-          "name": "Deathmatch"
-        },
-        {
-          "key": "custom",
-          "name": "Custom Game"
-        }
+        { "key": "any", "name": "Any" },
+        { "key": "unrated", "name": "Unrated" },
+        { "key": "competitive", "name": "Competitive" },
+        { "key": "swiftplay", "name": "Swiftplay" },
+        { "key": "spike-rush", "name": "Spike Rush" },
+        { "key": "deathmatch", "name": "Deathmatch" },
+        { "key": "custom", "name": "Custom Game" }
       ]
     },
     {
       "key": "roblox",
       "name": "Roblox",
-      "roleId": "",
+      "roleId": "REPLACE_WITH_ROLE_ID",
       "imageFile": "images/roblox.png",
       "color": "#e2231a"
     },
     {
       "key": "minecraft",
       "name": "Minecraft",
-      "roleId": "",
+      "roleId": "REPLACE_WITH_ROLE_ID",
       "imageFile": "images/minecraft.png",
       "color": "#7cbd3f"
     },
     {
       "key": "other",
       "name": "Other",
-      "roleId": "",
+      "roleId": "REPLACE_WITH_ROLE_ID",
       "askName": true
     }
   ]

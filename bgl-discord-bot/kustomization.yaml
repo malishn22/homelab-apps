@@ -2,14 +2,15 @@
 # (--server-side: the images ConfigMap is ~370 KB base64; client-side apply would also copy it into
 #  the last-applied-configuration annotation, which is capped at 256 KB.)
 # Here rather than in k8s/ because kustomize reads nothing above its own directory, and the images
-# live in config/images/. Three hand-made Secrets first (README.md): bgl-discord-bot-env,
-# bgl-config, ghcr-pull.
+# live in config/images/. Two hand-made Secrets first (README.md): bgl-discord-bot-env,
+# ghcr-pull. config.json comes from the secretGenerator below.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - k8s/namespace.yaml
   - k8s/pvc.yaml
   - k8s/deployment.yaml
+  - k8s/deployer.yaml
 # Hash-named: adding or changing an image rolls the pod. A NEW image also needs an `items` entry
 # in deployment.yaml (projected volumes list their keys explicitly).
 configMapGenerator:
@@ -21,3 +22,13 @@ configMapGenerator:
       - config/images/overwatch.png
       - config/images/roblox.png
       - config/images/valorant.jpg
+      - config/images/welcome-banner.png
+# Same trick for config.json (channel IDs: gitignored, never committed). kustomize reads the local
+# file at apply time and hash-names the Secret, so editing config.json and re-running
+# `kubectl apply --server-side -k .` updates it AND restarts the bot. The apply fails if the file
+# is missing (fresh clone): copy config/config.example.json and fill it in first.
+secretGenerator:
+  - name: bgl-config
+    namespace: bgl-discord-bot
+    files:
+      - config.json=config/config.json

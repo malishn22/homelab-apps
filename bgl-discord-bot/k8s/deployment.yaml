@@ -27,7 +27,7 @@ spec:
       containers:
         - name: bot
           # Pinned to the digest Compose ran. New build: replace the digest, apply.
-          image: ghcr.io/malishn22/bgl-discord-bot@sha256:bafb95ae9976e70647b2cac7c1a535d43de4ef344be6552bc89c2f5b150382f5
+          image: ghcr.io/malishn22/bgl-discord-bot@sha256:a034b1a2020832c03a98da6b909a8e0fec274ae0c3dbe44b3b90292ea60043ea
           env:
             - {name: CONFIG_PATH, value: /app/config/config.json}
             # Event times are shown in local time.
@@ -65,3 +65,4 @@ spec:
                     - {key: overwatch.png, path: images/overwatch.png}
                     - {key: roblox.png, path: images/roblox.png}
                     - {key: valorant.jpg, path: images/valorant.jpg}
+                    - {key: welcome-banner.png, path: images/welcome-banner.png}

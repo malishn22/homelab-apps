@@ -1,0 +1,25 @@
+# The identity bgl-discord-bot's deploy workflow uses (self-hosted runner, ~/.kube/bgl-deployer.conf).
+# It can point the one Deployment at a new image and watch the rollout, nothing else: the runner
+# runs as the same user as the admin kubeconfig, so it must never use that one.
+# Same pattern as ghms/k8s/deployer.yaml. The token Secret and the kubeconfig are created on the
+# box, see ../README.md, "Deploys".
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: bgl-deployer, namespace: bgl-discord-bot}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: bgl-deployer, namespace: bgl-discord-bot}
+rules:
+  # set image = get + patch; rollout status = a watch filtered to the one name.
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [bgl-discord-bot]
+    verbs: [get, patch, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: bgl-deployer, namespace: bgl-discord-bot}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: bgl-deployer}
+subjects: [{kind: ServiceAccount, name: bgl-deployer, namespace: bgl-discord-bot}]
