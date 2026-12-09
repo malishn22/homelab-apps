@@ -8,7 +8,7 @@
   "inviteLogChannelId": "REPLACE_WITH_INVITE_LOG_CHANNEL_ID",
   "welcome": {
     "channelId": "REPLACE_WITH_FRESH_SPAWN_CHANNEL_ID",
-    "bannerFile": "images/welcome-banner.webp",
+    "bannerFile": "images/welcome-banner.png",
     "message": "Welcome {user} to **BGL**! You can choose your gaming roles and name color in <#REPLACE_WITH_ROLES_CHANNEL_ID>!"
   },
   "games": [
