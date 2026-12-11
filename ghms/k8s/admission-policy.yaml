@@ -32,9 +32,10 @@ spec:
     - name: worldRoot
       expression: "'/home/mali/homelab/apps/ghms/backend/data/servers/'"
     # Inclusive [from, to] pairs. Valheim 2456-2458, Hytale 5520-5529, Satisfactory 7777-7787 game
-    # and 8888-8898 API, Minecraft 25565-25599.
+    # and 8888-8898 API, Palworld 8211-8219 (three per instance: game, REST admin API, query),
+    # Minecraft 25565-25599.
     - name: portRanges
-      expression: "[[2456, 2458], [5520, 5529], [7777, 7787], [8888, 8898], [25565, 25599]]"
+      expression: "[[2456, 2458], [5520, 5529], [7777, 7787], [8211, 8219], [8888, 8898], [25565, 25599]]"
     - name: containers
       expression: >-
         object.spec.containers

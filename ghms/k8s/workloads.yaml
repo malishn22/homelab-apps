@@ -33,7 +33,7 @@ spec:
       containers:
         - name: backend
           # Pinned to a digest. To deploy a new build, replace it and apply.
-          image: ghcr.io/malishn22/minecraft-backend@sha256:5ee9cf1e8d5a00f92b359e307db6ebd08e4fe32c1f0d94ba81fe532193258c17
+          image: ghcr.io/malishn22/minecraft-backend@sha256:7834df6eca17ca09322958ab3b26352becc686e2f95f338036afead2dc08b37e
           ports: [{name: http, containerPort: 8000}]
           envFrom:
             - configMapRef: {name: ghms-backend-config}
@@ -77,7 +77,7 @@ spec:
       imagePullSecrets: [{name: ghcr-pull}]
       containers:
         - name: frontend
-          image: ghcr.io/malishn22/minecraft-frontend@sha256:870d62fa57e702e11cfaeaf9b11a5cc60447b7c9da39bf8d1a5c89c43302a508
+          image: ghcr.io/malishn22/minecraft-frontend@sha256:3209cdfe579b3f62f6b05cddccad8f389b5835f060b1e6331acaed76668fc9de
           ports: [{name: http, containerPort: 80}]
           readinessProbe:
             httpGet: {path: /, port: http}
